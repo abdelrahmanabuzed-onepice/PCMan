@@ -1,0 +1,278 @@
+<Page
+    x:Class="PCMan.Views.DashboardPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Dashboard"
+    Foreground="{StaticResource AppTextPrimaryBrush}">
+
+    <Page.Triggers>
+        <EventTrigger RoutedEvent="Loaded">
+            <BeginStoryboard>
+                <Storyboard RepeatBehavior="Forever">
+                    <DoubleAnimation Storyboard.TargetName="CpuFanSpin" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:1.6" />
+                    <DoubleAnimation Storyboard.TargetName="GpuFanSpin" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:2.1" />
+                </Storyboard>
+            </BeginStoryboard>
+        </EventTrigger>
+    </Page.Triggers>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,16">
+            <Grid Margin="0,0,0,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <TextBlock FontSize="28" FontWeight="Bold" Text="Cryo Command Center" />
+                    <TextBlock
+                        Margin="0,4,0,0"
+                        FontSize="13"
+                        Foreground="{StaticResource AppTextSecondaryBrush}"
+                        Text="{Binding MachineProfileStatus}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border
+                        Margin="0,0,10,0"
+                        Padding="12,5"
+                        Background="{StaticResource AppAccentSoftBrush}"
+                        BorderBrush="{StaticResource AppAccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <TextBlock
+                            FontSize="12"
+                            FontWeight="Bold"
+                            Foreground="{StaticResource AppAccentBrush}"
+                            Text="{Binding GlobalHealthScore, StringFormat=HEALTH {0}/100}" />
+                    </Border>
+                    <TextBlock
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{StaticResource AppTextSecondaryBrush}"
+                        Text="{Binding UptimeDisplay}" />
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Appearance="Secondary"
+                        Command="{Binding ExportHtmlReportCommand}"
+                        Content="HTML Report" />
+                    <ui:Button
+                        Appearance="Secondary"
+                        Command="{Binding RefreshCommand}"
+                        Content="Refresh"
+                        Icon="{ui:SymbolIcon ArrowClockwise24}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Smart Optimize & Live Cooling Banner -->
+            <Border
+                Margin="0,0,0,18"
+                Padding="20,16"
+                Background="{StaticResource AppSurfaceBrush}"
+                BorderBrush="{StaticResource AppAccentBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="Bold"
+                            Foreground="{StaticResource AppAccentBrush}"
+                            Text="Smart Cryo &amp; RAM Boost" />
+                        <TextBlock
+                            Margin="0,4,0,6"
+                            FontSize="12"
+                            Foreground="{StaticResource AppTextPrimaryBrush}"
+                            Text="{Binding OptimizeStatus}"
+                            TextWrapping="Wrap" />
+                        <CheckBox
+                            Content="Auto Thermal Guard (Cap CPU to 80% if temp reaches 82°C)"
+                            IsChecked="{Binding AutoCoolGuardEnabled}" />
+                        <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding Profiles}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ui:Button
+                                        Margin="0,0,8,0"
+                                        Appearance="Secondary"
+                                        Command="{Binding DataContext.ApplyProfileCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Content="{Binding Name}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <ui:Button
+                        Grid.Column="1"
+                        Margin="16,0,0,0"
+                        Padding="20,12"
+                        VerticalAlignment="Center"
+                        Appearance="Primary"
+                        Command="{Binding SmartOptimizeCommand}"
+                        Content="Optimize Now"
+                        Icon="{ui:SymbolIcon Flash24}" />
+                </Grid>
+            </Border>
+
+            <!-- Live Animated Cooling Turbines Strip -->
+            <Border
+                Margin="0,0,0,18"
+                Padding="18,14"
+                Background="{StaticResource AppSurfaceBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- CPU Cooling Turbine -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid Width="64" Height="64" Margin="0,0,16,0">
+                            <Ellipse Stroke="#00E5FF" StrokeThickness="2" Fill="#0A111E" />
+                            <Image
+                                Width="54"
+                                Height="54"
+                                RenderTransformOrigin="0.5,0.5"
+                                Source="pack://application:,,,/Assets/pcman_logo.png">
+                                <Image.RenderTransform>
+                                    <RotateTransform x:Name="CpuFanSpin" Angle="0" />
+                                </Image.RenderTransform>
+                            </Image>
+                        </Grid>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="CPU CRYO TURBINE" />
+                            <TextBlock FontSize="18" FontWeight="Bold" Text="{Binding CpuFanDisplay}" />
+                            <TextBlock FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding CpuTempDisplay, StringFormat=Core Temp: {0}}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- GPU Cooling Turbine -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid Width="64" Height="64" Margin="0,0,16,0">
+                            <Ellipse Stroke="#38BDF8" StrokeThickness="2" Fill="#0A111E" />
+                            <Image
+                                Width="54"
+                                Height="54"
+                                RenderTransformOrigin="0.5,0.5"
+                                Source="pack://application:,,,/Assets/pcman_logo.png">
+                                <Image.RenderTransform>
+                                    <RotateTransform x:Name="GpuFanSpin" Angle="0" />
+                                </Image.RenderTransform>
+                            </Image>
+                        </Grid>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="GPU / CHASSIS COOLING" />
+                            <TextBlock FontSize="18" FontWeight="Bold" Text="{Binding GpuFanDisplay}" />
+                            <TextBlock FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding GpuTempDisplay, StringFormat=Thermal Zone: {0}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Telemetry Cards Grid -->
+            <UniformGrid Columns="3" Margin="0,0,0,16">
+                <!-- CPU Card -->
+                <Border
+                    Margin="0,0,10,0"
+                    Padding="18"
+                    Background="{StaticResource AppSurfaceBrush}"
+                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <StackPanel>
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="PROCESSOR (CPU)" />
+                        <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="{Binding CpuName}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding CpuLoadPercent, StringFormat={}{0:0.0}%}" />
+                        <ProgressBar Height="6" Margin="0,8,0,14" Maximum="100" Value="{Binding CpuLoadPercent}" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="TEMP" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding CpuTempDisplay}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="FAN" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding CpuFanDisplay}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="CLOCK" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding CpuClockDisplay}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="POWER" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding CpuPowerDisplay}" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- GPU Card -->
+                <Border
+                    Margin="5,0,5,0"
+                    Padding="18"
+                    Background="{StaticResource AppSurfaceBrush}"
+                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <StackPanel>
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="GRAPHICS (GPU)" />
+                        <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="{Binding GpuName}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding GpuLoadPercent, StringFormat={}{0:0.0}%}" />
+                        <ProgressBar Height="6" Margin="0,8,0,14" Maximum="100" Value="{Binding GpuLoadPercent}" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="TEMP" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding GpuTempDisplay}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="FAN" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding GpuFanDisplay}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="DEDICATED VRAM" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding GpuVramDisplay}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="SHARED GPU RAM" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding GpuSharedDisplay}" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- RAM Card -->
+                <Border
+                    Margin="10,0,0,0"
+                    Padding="18"
+                    Background="{StaticResource AppSurfaceBrush}"
+                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <StackPanel>
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="MEMORY (RAM)" />
+                        <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="System Memory" />
+                        <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding RamLoadPercent, StringFormat={}{0:0.0}%}" />
+                        <ProgressBar Height="6" Margin="0,8,0,14" Maximum="100" Value="{Binding RamLoadPercent}" />
+                        <StackPanel>
+                            <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="IN USE / TOTAL" />
+                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding RamUsageDisplay}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

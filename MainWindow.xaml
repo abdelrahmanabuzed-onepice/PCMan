@@ -1,0 +1,130 @@
+<ui:FluentWindow
+    x:Class="PCMan.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:views="clr-namespace:PCMan.Views"
+    Title="{Binding ApplicationTitle}"
+    Icon="Assets/pcman.ico"
+    Width="1260"
+    Height="800"
+    MinWidth="980"
+    MinHeight="640"
+    WindowStartupLocation="CenterScreen"
+    ExtendsContentIntoTitleBar="True"
+    WindowBackdropType="None"
+    WindowCornerPreference="Round"
+    Background="{StaticResource AppBackgroundBrush}"
+    Foreground="{StaticResource AppTextPrimaryBrush}">
+
+    <Grid Background="{StaticResource AppBackgroundBrush}">
+        <!-- Atmospheric Gaming Liquid-Cooling Background -->
+        <Image
+            Opacity="0.34"
+            Source="pack://application:,,,/Assets/hero_bg.jpg"
+            Stretch="UniformToFill" />
+        <Rectangle>
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Offset="0.0" Color="#B005080F" />
+                    <GradientStop Offset="0.6" Color="#90070B14" />
+                    <GradientStop Offset="1.0" Color="#C805080F" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Designer Cryo-Gaming Title Bar -->
+            <ui:TitleBar
+                Grid.Row="0"
+                Title="{Binding ApplicationTitle}"
+                Height="50"
+                Padding="14,0,0,0"
+                ShowMaximize="True"
+                ShowMinimize="True">
+                <ui:TitleBar.Icon>
+                    <ui:ImageIcon Source="pack://application:,,,/Assets/pcman_logo.png" Width="24" Height="24" />
+                </ui:TitleBar.Icon>
+                <ui:TitleBar.Header>
+                    <Border
+                        Margin="10,0,0,0"
+                        Padding="10,3"
+                        VerticalAlignment="Center"
+                        Background="{StaticResource AppAccentSoftBrush}"
+                        BorderBrush="{StaticResource AppAccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12">
+                        <TextBlock
+                            FontSize="10"
+                            FontWeight="Bold"
+                            Foreground="{StaticResource AppAccentBrush}"
+                            Text="CRYO PRO • ADMIN" />
+                    </Border>
+                </ui:TitleBar.Header>
+            </ui:TitleBar>
+
+            <!-- Translucent Carbon Sidebar Navigation -->
+            <ui:NavigationView
+                x:Name="RootNavigation"
+                Grid.Row="1"
+                Padding="24,14,24,24"
+                ScrollViewer.CanContentScroll="False"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                IsBackButtonVisible="Collapsed"
+                IsPaneToggleVisible="True"
+                OpenPaneLength="235"
+                PaneDisplayMode="Left">
+
+                <ui:NavigationView.MenuItems>
+                    <ui:NavigationViewItem Content="Dashboard" TargetPageType="{x:Type views:DashboardPage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Home24" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                    <ui:NavigationViewItem Content="Games" TargetPageType="{x:Type views:GamesPage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Games24" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                    <ui:NavigationViewItem Content="Performance" TargetPageType="{x:Type views:PerformancePage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="TopSpeed24" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                    <ui:NavigationViewItem Content="Network" TargetPageType="{x:Type views:NetworkPage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Wifi124" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                    <ui:NavigationViewItem Content="System Hub" TargetPageType="{x:Type views:SystemHubPage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="HardDrive24" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                    <ui:NavigationViewItem Content="Log Scanner" TargetPageType="{x:Type views:AiStudioPage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="DocumentSearch24" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                    <ui:NavigationViewItem Content="Diagnostics" TargetPageType="{x:Type views:DiagnosticsPage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Wrench24" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                    <ui:NavigationViewItem Content="Pro Tools" TargetPageType="{x:Type views:ProToolsPage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Toolbox24" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                    <ui:NavigationViewItem Content="IT Specs" TargetPageType="{x:Type views:ItSpecsPage}">
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Desktop24" /></ui:NavigationViewItem.Icon>
+                    </ui:NavigationViewItem>
+                </ui:NavigationView.MenuItems>
+
+                <ui:NavigationView.PaneFooter>
+                    <Border
+                        Margin="12,0,12,14"
+                        Padding="14,12"
+                        Background="{StaticResource AppSurfaceBrush}"
+                        BorderBrush="{StaticResource AppBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10">
+                        <StackPanel>
+                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="CRYO-CORE ENGINE" />
+                            <TextBlock Margin="0,3,0,0" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="Active thermal &amp; RAM guard" />
+                        </StackPanel>
+                    </Border>
+                </ui:NavigationView.PaneFooter>
+            </ui:NavigationView>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

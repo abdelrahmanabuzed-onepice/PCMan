@@ -1,0 +1,68 @@
+<Page
+    x:Class="PCMan.Views.ProToolsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Pro Tools"
+    Foreground="{StaticResource AppTextPrimaryBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,16">
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock FontSize="26" FontWeight="Bold" Text="Pro Tools &amp; Services" />
+                    <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource AppAccentBrush}" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+                </StackPanel>
+                <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding RefreshCommand}" Content="Refresh" Icon="{ui:SymbolIcon ArrowClockwise24}" />
+            </Grid>
+
+            <!-- Shell & Display Quick Controls -->
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="DISPLAY, SHELL &amp; DEVELOPER UTILITIES" />
+                    <WrapPanel>
+                        <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding EnableDarkModeCommand}" Content="Win Dark Mode" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding ShowFileExtensionsCommand}" Content="Show Extensions" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding RestartExplorerCommand}" Content="Restart Explorer" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding OpenDisplaySettingsCommand}" Content="Display Settings" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Primary" Command="{Binding HashFileCommand}" Content="SHA-256 Verify File" />
+                    </WrapPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <ui:TextBox Width="120" Margin="0,0,8,0" PlaceholderText="Port (e.g. 8080)" Text="{Binding PortToKill, UpdateSourceTrigger=PropertyChanged}" />
+                        <ui:Button Appearance="Danger" Command="{Binding KillPortCommand}" Content="Kill Port Process" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Windows Services -->
+            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="WINDOWS SERVICES TRIMMER" />
+                    <ItemsControl ItemsSource="{Binding Services}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding DisplayName}" />
+                                        <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding ServiceName}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource AppAccentBrush}" Text="{Binding Status}" />
+                                    <ui:Button Grid.Column="2" Appearance="Secondary" Command="{Binding DataContext.ToggleServiceCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Start / Stop" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

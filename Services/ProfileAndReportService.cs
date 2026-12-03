@@ -1,0 +1,138 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using PCMan.Interfaces;
+using PCMan.Models;
+
+namespace PCMan.Services;
+
+/// <summary>
+/// Implements profile presets, power plan backup/restore, and Obsidian Dark HTML/JSON report exports.
+/// </summary>
+public sealed class ProfileAndReportService : IProfileAndReportService
+{
+    private readonly IOptimizationService _optimization;
+    private static readonly string AppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCMan");
+
+    public ProfileAndReportService(IOptimizationService optimization)
+    {
+        _optimization = optimization;
+        Directory.CreateDirectory(AppDataDir);
+    }
+
+    public IReadOnlyList<ProfilePreset> LoadProfiles()
+    {
+        string path = Path.Combine(AppDataDir, "profiles.json");
+        if (File.Exists(path))
+        {
+            try
+            {
+                var loaded = JsonSerializer.Deserialize<List<ProfilePreset>>(File.ReadAllText(path));
+                if (loaded is { Count: > 0 })
+                {
+                    return loaded;
+                }
+            }
+            catch
+            {
+                // Fall back to defaults.
+            }
+        }
+
+        var defaults = new List<ProfilePreset>
+        {
+            new("Eco Travel", 5, 65, true, false),
+            new("Silent AI", 5, 85, true, true),
+            new("Stable Gaming", 85, 100, false, true),
+            new("Turbo Max", 100, 100, false, false)
+        };
+
+        File.WriteAllText(path, JsonSerializer.Serialize(defaults, new JsonSerializerOptions { WriteIndented = true }));
+        return defaults;
+    }
+
+    public async Task<bool> ApplyProfileAsync(ProfilePreset profile, CancellationToken cancellationToken = default)
+    {
+        if (profile.PassiveCooling)
+        {
+            await _optimization.SetSilentCoolModeAsync(cancellationToken);
+            return await _optimization.SetMaxCpuStateAsync(profile.MaxCpuPercent, cancellationToken);
+        }
+
+        return await _optimization.SetGamingStabilityModeAsync(profile.MinCpuPercent >= 80, cancellationToken);
+    }
+
+    public async Task<string> BackupPowerPlanAsync(CancellationToken cancellationToken = default)
+    {
+        string backupPath = Path.Combine(AppDataDir, "backup.pow");
+        using var p = Process.Start(new ProcessStartInfo
+        {
+            FileName = "powercfg.exe",
+            Arguments = $"/export \"{backupPath}\" SCHEME_CURRENT",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        });
+        if (p is not null) await p.WaitForExitAsync(cancellationToken);
+        return File.Exists(backupPath) ? $"Backed up power plan to {backupPath}" : "Backup failed.";
+    }
+
+    public async Task<string> RestorePowerPlanAsync(CancellationToken cancellationToken = default)
+    {
+        string backupPath = Path.Combine(AppDataDir, "backup.pow");
+        if (!File.Exists(backupPath)) return "No backup.pow found. Run Backup first.";
+        using var p = Process.Start(new ProcessStartInfo
+        {
+            FileName = "powercfg.exe",
+            Arguments = $"/import \"{backupPath}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        });
+        if (p is not null) await p.WaitForExitAsync(cancellationToken);
+        return "Power plan backup imported.";
+    }
+
+    public async Task<string> ExportDarkHtmlReportAsync(SystemSpecs specs, HardwareSnapshot snap, int healthScore, CancellationToken cancellationToken = default)
+    {
+        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"PCMan_Report_{DateTime.Now:yyyyMMdd_HHmmss}.html");
+        string html = $$"""
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8" />
+        <title>PCMan Obsidian Pro Report</title>
+        <style>
+          body { background:#07090E; color:#F1F5F9; font-family:Segoe UI,sans-serif; padding:32px; }
+          .card { background:#0F131C; border:1px solid #1F2636; border-radius:12px; padding:20px; margin-bottom:16px; }
+          h1, h2 { color:#D4AF37; margin-top:0; }
+          .muted { color:#8E9BAE; }
+        </style>
+        </head>
+        <body>
+          <h1>PCMan Obsidian Pro — Health Report (Score: {{healthScore}}/100)</h1>
+          <p class="muted">Generated: {{DateTime.Now:yyyy-MM-dd HH:mm:ss}}</p>
+          <div class="card">
+            <h2>Hardware</h2>
+            <p><b>OS:</b> {{specs.OsName}} ({{specs.OsVersion}})</p>
+            <p><b>Motherboard:</b> {{specs.MotherboardManufacturer}} {{specs.MotherboardProduct}} | BIOS: {{specs.BiosVersion}}</p>
+            <p><b>CPU:</b> {{snap.CpuName}} — {{snap.CpuLoadPercent}}% | {{snap.CpuTempCelsius}}°C | {{snap.CpuClockMhz}} MHz</p>
+            <p><b>GPU:</b> {{snap.GpuName}} — {{snap.GpuLoadPercent}}% | VRAM: {{snap.GpuVramUsedMb}}/{{snap.GpuVramTotalMb}} MB</p>
+            <p><b>RAM:</b> {{snap.RamUsedGb}}/{{snap.RamTotalGb}} GB ({{snap.RamLoadPercent}}%)</p>
+          </div>
+        </body>
+        </html>
+        """;
+
+        await File.WriteAllTextAsync(path, html, Encoding.UTF8, cancellationToken);
+        Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+        return path;
+    }
+
+    public async Task<string> ExportJsonInventoryAsync(SystemSpecs specs, HardwareSnapshot snap, CancellationToken cancellationToken = default)
+    {
+        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"PCMan_Inventory_{DateTime.Now:yyyyMMdd_HHmmss}.json");
+        string json = JsonSerializer.Serialize(new { GeneratedAt = DateTime.Now, Specs = specs, LiveSnapshot = snap }, new JsonSerializerOptions { WriteIndented = true });
+        await File.WriteAllTextAsync(path, json, Encoding.UTF8, cancellationToken);
+        return path;
+    }
+}

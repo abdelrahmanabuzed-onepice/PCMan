@@ -1,0 +1,74 @@
+<Page
+    x:Class="PCMan.Views.DiagnosticsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Diagnostics"
+    Foreground="{StaticResource AppTextPrimaryBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,16">
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock FontSize="26" FontWeight="Bold" Text="Diagnostics &amp; Benchmark Lab" />
+                    <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding StatusMessage}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding ExportReportCommand}" Content="Export Report" />
+                    <ui:Button Appearance="Secondary" Command="{Binding LoadEventsCommand}" Content="Refresh Events" Icon="{ui:SymbolIcon ArrowClockwise24}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Built-in Benchmark Card -->
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1" CornerRadius="10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="BUILT-IN BENCHMARK &amp; STRESS LAB" />
+                        <TextBlock Margin="0,4,0,0" FontSize="13" Text="{Binding BenchmarkSummary}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1" Appearance="Primary" Command="{Binding RunBenchmarkCommand}" Content="Run Benchmark" />
+                </Grid>
+            </Border>
+
+            <!-- Windows Repair Tools -->
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Margin="0,0,16,0" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="WINDOWS REPAIR:" />
+                    <ui:Button Margin="0,0,8,0" Appearance="Secondary" Command="{Binding RunSfcCommand}" Content="SFC /SCANNOW" />
+                    <ui:Button Appearance="Secondary" Command="{Binding RunDismCommand}" Content="DISM RestoreHealth" />
+                </StackPanel>
+            </Border>
+
+            <!-- Event Log Errors -->
+            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="RECENT SYSTEM ERROR EVENTS" />
+                    <ItemsControl ItemsSource="{Binding RecentErrors}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="160" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding TimeCreated, StringFormat={}{0:MM-dd HH:mm}}" />
+                                    <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Text="{Binding Source}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Message}" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

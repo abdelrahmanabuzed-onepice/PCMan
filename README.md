@@ -2,6 +2,16 @@
 
 **PCMan Cryo Pro** is a lightweight, dark-themed PC/Laptop **Thermal, Memory, Gaming, and Diagnostics Command Center** built with **.NET 8** (WPF-UI on Windows + Avalonia UI on Linux).
 
+## Download Pre-Built Releases
+
+Grab ready-to-run binaries from **[GitHub Releases (v1.25.0)](https://github.com/abdelrahmanabuzed-onepice/PCMan/releases/latest)**:
+
+- **Windows Standalone (`win-x64`, self-contained, no runtime needed):** `PCMan_v1.25.0_Standalone_win-x64.exe`
+- **Windows Lite (`win-x64`, requires .NET 8 Desktop Runtime):** `PCMan_v1.25.0_Lite_win-x64.exe`
+- **Linux Standalone (`linux-x64`, Avalonia UI):** `PCMan_v1.24.2_Standalone_linux-x64`
+
+> **Note:** On Windows, launching `PCMan` requests Administrator privileges (`requireAdministrator` in `app.manifest`) so `LibreHardwareMonitorLib` and WMI/power-plan controls can read hardware sensors and manage cooling profiles.
+
 ## Key Features
 
 - **Cryo Command Center (Dashboard)**: Live CPU/GPU/RAM telemetry, multi-layer universal Windows thermal zones & clock fallback, animated cooling turbines, Global Health Score (`0–100`), Auto Thermal Guard (`82°C`), and Auto-RAM Watchdog (`< 1.5 GB` free).
@@ -24,11 +34,13 @@
 .\Scripts\Publish-To-Desktop.ps1 -Version "1.25.0" -DualRelease
 ```
 
-### Linux (`Avalonia UI` in `../PCMan.Linux`)
+### Linux (`Avalonia UI` — [PCMan.Linux](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux))
 ```bash
+git clone https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux.git
+cd PCMan.Linux
 dotnet publish PCMan.Linux.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true
 chmod +x PCMan
 ./PCMan
 ```
 
-See [RELEASES.md](RELEASES.md) for the full 20+ release feature history.
+See [RELEASES.md](RELEASES.md) for the full 20+ release feature history and [LICENSE](LICENSE) for MIT licensing.

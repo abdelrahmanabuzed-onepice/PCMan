@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -11,7 +11,7 @@ namespace PCMan.Services;
 /// <summary>
 /// Implements Windows service control, shell/theme toggles, port killer, and SHA-256 verification.
 /// </summary>
-public sealed partial class ProToolsService : IProToolsService
+public sealed class ProToolsService : IProToolsService
 {
     private static readonly (string Name, string Display)[] ManagedServiceNames =
     [
@@ -21,9 +21,6 @@ public sealed partial class ProToolsService : IProToolsService
         ("WSearch", "Windows Search"),
         ("Spooler", "Print Spooler")
     ];
-
-    [GeneratedRegex(@"TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)", RegexOptions.IgnoreCase)]
-    private static partial Regex NetstatLineRegex();
 
     public IReadOnlyList<WindowsServiceItem> GetManagedServices()
     {
@@ -136,22 +133,19 @@ public sealed partial class ProToolsService : IProToolsService
             string output = await p.StandardOutput.ReadToEndAsync(cancellationToken);
             await p.WaitForExitAsync(cancellationToken);
 
-            foreach (Match m in NetstatLineRegex().Matches(output))
+            int? pidValue = DiagnosticLogHelper.FindListeningPidForPort(output, port);
+            if (pidValue is int pid)
             {
-                if (int.TryParse(m.Groups[1].Value, out int foundPort) && foundPort == port &&
-                    int.TryParse(m.Groups[2].Value, out int pid) && pid > 4)
+                try
                 {
-                    try
-                    {
-                        using Process target = Process.GetProcessById(pid);
-                        string name = target.ProcessName;
-                        target.Kill(true);
-                        return $"Killed {name} (PID {pid}) listening on port {port}.";
-                    }
-                    catch (Exception ex)
-                    {
-                        return $"Could not kill PID {pid} on port {port}: {ex.Message}";
-                    }
+                    using Process target = Process.GetProcessById(pid);
+                    string name = target.ProcessName;
+                    target.Kill(true);
+                    return $"Killed {name} (PID {pid}) listening on port {port}.";
+                }
+                catch (Exception ex)
+                {
+                    return $"Could not kill PID {pid} on port {port}: {ex.Message}";
                 }
             }
 

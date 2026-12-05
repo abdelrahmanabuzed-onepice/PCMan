@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Management;
 using System.Runtime.InteropServices;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -10,7 +11,7 @@ namespace PCMan.Services;
 /// <summary>
 /// Implements thermal CPU capping, Win32 RAM working-set trimming, safe non-Windows task killing, and temp cache cleanup.
 /// </summary>
-public sealed partial class OptimizationService : IOptimizationService
+public sealed class OptimizationService : IOptimizationService
 {
     private const string SubProcessorGuid = "54533251-82be-4824-96c1-47b60b740d00";
     private const string ProcThrottleMinGuid = "893dee8e-2bef-41e0-89c6-b55d0929964c";
@@ -18,29 +19,13 @@ public sealed partial class OptimizationService : IOptimizationService
     private const string CoreParkingMinGuid = "0cc5b647-c1df-4637-891a-dec35c318583";
     private const string SystemCoolingPolicyGuid = "94d3a615-a899-4ac5-ae2b-e4d8f634367f";
 
-    // Curated non-Windows background apps, updaters, overlays, and heavy browsers safe to close during optimization.
-    private static readonly HashSet<string> NonWindowsBloatTargets = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "OneDrive", "Teams", "ms-teams", "Spotify", "Discord", "Telegram", "WhatsApp",
-        "AdobeIPCBroker", "CCXProcess", "Creative Cloud", "AdobeUpdateService",
-        "GoogleUpdate", "MicrosoftEdgeUpdate", "steamwebhelper", "EpicWebHelper",
-        "YourPhone", "PhoneExperienceHost", "Widgets", "WidgetService", "GameBar",
-        "Cortana", "opera", "brave", "chrome", "msedge", "firefox"
-    };
-
-    // Optional AI & heavy desktop apps closed only when the user explicitly opts in.
-    private static readonly HashSet<string> HeavyAiAndDevTargets = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "llama-server", "LM Studio", "ollama", "ollama app", "Manus", "Antigravity", "language_server"
-    };
-
     [DllImport("psapi.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EmptyWorkingSet(IntPtr hProcess);
 
     public async Task<bool> SetMaxCpuStateAsync(int maxPercent, CancellationToken cancellationToken = default)
     {
-        int clamped = Math.Clamp(maxPercent, 50, 100);
+        int clamped = SystemMetricsHelper.ClampCpuCapPercent(maxPercent);
         bool acOk = await RunPowerCfgAsync(
             $"/setacvalueindex SCHEME_CURRENT {SubProcessorGuid} {ProcThrottleMaxGuid} {clamped}",
             cancellationToken);
@@ -194,17 +179,8 @@ public sealed partial class OptimizationService : IOptimizationService
                         continue;
                     }
 
-                    bool isTarget = NonWindowsBloatTargets.Contains(proc.ProcessName) ||
-                                    (includeAiAndHeavyApps && HeavyAiAndDevTargets.Contains(proc.ProcessName));
-                    if (!isTarget)
-                    {
-                        continue;
-                    }
-
-                    // Double-check executable is not inside C:\Windows\System32
                     string? exePath = proc.MainModule?.FileName;
-                    if (!string.IsNullOrEmpty(exePath) &&
-                        exePath.StartsWith(Path.Combine(windowsDir, "System32"), StringComparison.OrdinalIgnoreCase))
+                    if (!DiagnosticLogHelper.IsSafeBloatTarget(proc.ProcessName, exePath, includeAiAndHeavyApps, windowsDir))
                     {
                         continue;
                     }

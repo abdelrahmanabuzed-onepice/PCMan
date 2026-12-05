@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using System.IO;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -11,20 +10,8 @@ namespace PCMan.Services;
 /// <summary>
 /// Discovers installed Steam and Epic Games titles and launches them.
 /// </summary>
-public sealed partial class GameLibraryService : IGameLibraryService
+public sealed class GameLibraryService : IGameLibraryService
 {
-    [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
-    private static partial Regex SteamPathRegex();
-
-    [GeneratedRegex("\"appid\"\\s+\"(\\d+)\"", RegexOptions.IgnoreCase)]
-    private static partial Regex SteamAppIdRegex();
-
-    [GeneratedRegex("\"name\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
-    private static partial Regex SteamNameRegex();
-
-    [GeneratedRegex("\"installdir\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
-    private static partial Regex SteamInstallDirRegex();
-
     public Task<IReadOnlyList<GameEntry>> ScanInstalledGamesAsync(CancellationToken cancellationToken = default)
     {
         return Task.Run<IReadOnlyList<GameEntry>>(() =>
@@ -78,9 +65,8 @@ public sealed partial class GameLibraryService : IGameLibraryService
             try
             {
                 string vdfContent = File.ReadAllText(vdfPath);
-                foreach (Match match in SteamPathRegex().Matches(vdfContent))
+                foreach (string folder in DiagnosticLogHelper.ParseSteamLibraryPaths(vdfContent))
                 {
-                    string folder = match.Groups[1].Value.Replace(@"\\", @"\");
                     if (Directory.Exists(folder))
                     {
                         libraryFolders.Add(folder);
@@ -108,20 +94,11 @@ public sealed partial class GameLibraryService : IGameLibraryService
                 try
                 {
                     string content = File.ReadAllText(acf);
-                    string appId = SteamAppIdRegex().Match(content).Groups[1].Value;
-                    string name = SteamNameRegex().Match(content).Groups[1].Value;
-                    string installDir = SteamInstallDirRegex().Match(content).Groups[1].Value;
-
-                    if (string.IsNullOrWhiteSpace(name) ||
-                        name.Contains("Steamworks Common Redistributables", StringComparison.OrdinalIgnoreCase))
+                    GameEntry? entry = DiagnosticLogHelper.ParseSteamAppManifest(content, steamApps);
+                    if (entry is not null)
                     {
-                        continue;
+                        games.Add(entry);
                     }
-
-                    string fullInstallPath = Path.Combine(steamApps, "common", installDir);
-                    string launchUri = string.IsNullOrWhiteSpace(appId) ? fullInstallPath : $"steam://rungameid/{appId}";
-
-                    games.Add(new GameEntry(name, "Steam", fullInstallPath, launchUri));
                 }
                 catch
                 {
@@ -147,23 +124,11 @@ public sealed partial class GameLibraryService : IGameLibraryService
             ct.ThrowIfCancellationRequested();
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                var root = doc.RootElement;
-
-                string? displayName = root.TryGetProperty("DisplayName", out var dn) ? dn.GetString() : null;
-                string? installLoc = root.TryGetProperty("InstallLocation", out var il) ? il.GetString() : null;
-                string? launchExe = root.TryGetProperty("LaunchExecutable", out var le) ? le.GetString() : null;
-
-                if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(installLoc))
+                GameEntry? entry = DiagnosticLogHelper.ParseEpicManifestJson(File.ReadAllText(file));
+                if (entry is not null)
                 {
-                    continue;
+                    games.Add(entry);
                 }
-
-                string? target = !string.IsNullOrWhiteSpace(launchExe)
-                    ? Path.Combine(installLoc, launchExe)
-                    : installLoc;
-
-                games.Add(new GameEntry(displayName, "Epic Games", installLoc, target));
             }
             catch
             {

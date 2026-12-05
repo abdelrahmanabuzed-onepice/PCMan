@@ -1,4 +1,4 @@
-name: Build PCMan
+name: Build and Test PCMan
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 jobs:
-  build:
+  build-and-test:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +16,8 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Restore dependencies
-        run: dotnet restore PCMan.csproj
+        run: dotnet restore PCMan.sln
       - name: Build Release
-        run: dotnet build PCMan.csproj --no-restore -c Release
+        run: dotnet build PCMan.sln --no-restore -c Release
+      - name: Run Unit Tests
+        run: dotnet test PCMan.sln --no-build -c Release --verbosity normal

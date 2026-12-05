@@ -1,4 +1,5 @@
 using System.Management;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -98,8 +99,7 @@ public sealed class SystemSpecsService : ISystemSpecsService
 
             if (d.TryGetValue("Size", out string? sizeStr) && long.TryParse(sizeStr, out long bytes) && bytes > 0)
             {
-                double gb = bytes / (1024.0 * 1024.0 * 1024.0);
-                sizeDisplay = gb >= 1000 ? $"{Math.Round(gb / 1024.0, 2)} TB" : $"{Math.Round(gb, 0)} GB";
+                sizeDisplay = SystemMetricsHelper.FormatDiskSizeFromBytes(bytes);
             }
 
             list.Add(new StorageDriveSpec(model, iface, sizeDisplay));
@@ -119,10 +119,9 @@ public sealed class SystemSpecsService : ISystemSpecsService
             string mac = GetOrDefault(a, "MACAddress", "N/A");
             string speedDisplay = "N/A";
 
-            if (a.TryGetValue("Speed", out string? spdStr) && long.TryParse(spdStr, out long bps) && bps > 0 && bps < 1_000_000_000_000)
+            if (a.TryGetValue("Speed", out string? spdStr) && long.TryParse(spdStr, out long bps))
             {
-                double mbps = bps / 1_000_000.0;
-                speedDisplay = mbps >= 1000 ? $"{Math.Round(mbps / 1000.0, 1)} Gbps" : $"{Math.Round(mbps, 0)} Mbps";
+                speedDisplay = SystemMetricsHelper.FormatNetworkSpeedFromBps(bps);
             }
 
             list.Add(new NetworkAdapterSpec(name, mac, speedDisplay));

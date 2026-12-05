@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -125,20 +126,6 @@ public partial class AiStudioViewModel : ObservableObject
             await RefreshAsync();
         }
 
-        var sb = new StringBuilder();
-        sb.AppendLine("Analyze my Windows PC issue using the hardware & Windows Event Log below:");
-        sb.AppendLine($"OS: {specs.OsName} ({specs.OsVersion}, {specs.Architecture})");
-        sb.AppendLine($"CPU: {snap.CpuName} | Load: {snap.CpuLoadPercent}% | Temp: {snap.CpuTempCelsius}C | Clock: {snap.CpuClockMhz} MHz");
-        sb.AppendLine($"GPU: {snap.GpuName} | Load: {snap.GpuLoadPercent}% | VRAM: {snap.GpuVramUsedMb}/{snap.GpuVramTotalMb} MB");
-        sb.AppendLine($"RAM: {snap.RamUsedGb}/{snap.RamTotalGb} GB ({snap.RamLoadPercent}%)");
-        sb.AppendLine();
-        sb.AppendLine("--- Recent Windows System Errors ---");
-
-        foreach (var item in ScannedLogs)
-        {
-            sb.AppendLine($"[{item.TimeCreated:yyyy-MM-dd HH:mm:ss}] {item.Source}: {item.Message}");
-        }
-
-        return sb.ToString();
+        return DiagnosticLogHelper.BuildAiDiagnosticPrompt(specs, snap, ScannedLogs);
     }
 }

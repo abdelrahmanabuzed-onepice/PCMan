@@ -31,16 +31,20 @@ Grab ready-to-run binaries from **[GitHub Releases (v1.25.0)](https://github.com
 
 ### Windows (`.NET 8 Desktop SDK`)
 ```powershell
+dotnet restore PCMan.sln
+dotnet build PCMan.sln --no-restore -c Release
+dotnet test PCMan.sln --no-build -c Release
 .\Scripts\Publish-To-Desktop.ps1 -Version "1.25.0" -DualRelease
 ```
 
-### Linux (`Avalonia UI` — [PCMan.Linux](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux))
+### Linux (`Avalonia UI` — [PCMan.Linux v1.24.2](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux))
 ```bash
 git clone https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux.git
 cd PCMan.Linux
+dotnet test PCMan.Linux.sln -c Release
 dotnet publish PCMan.Linux.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true
 chmod +x PCMan
 ./PCMan
 ```
 
-See [RELEASES.md](RELEASES.md) for the full 20+ release feature history and [LICENSE](LICENSE) for MIT licensing.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for MVVM structure, telemetry fallback layers, and safety guardrails, [RELEASES.md](RELEASES.md) for the full 20+ release feature history, and [LICENSE](LICENSE) for MIT licensing.

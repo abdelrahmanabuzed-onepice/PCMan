@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -26,8 +27,7 @@ public sealed class PrivacyService : IPrivacyService
             recentCount = 0;
         }
 
-        int penalty = Math.Min(60, recentCount * 2);
-        return Math.Max(20, 100 - penalty);
+        return SystemMetricsHelper.ComputePrivacyCleanScore(recentCount);
     }
 
     public async Task<PrivacyCleanReport> CleanAllTracesAsync(CancellationToken cancellationToken = default)

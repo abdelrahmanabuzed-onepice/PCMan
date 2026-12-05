@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -59,7 +60,7 @@ public sealed class BenchmarkService : IBenchmarkService
                 : 0;
 
             double tempAfter = _hardwareMonitor.GetSnapshot().CpuTempCelsius;
-            int score = (int)Math.Clamp(Math.Round((1000.0 / Math.Max(0.5, avg)) * 10.0 + (ramSpeed / 50.0)), 100, 9999);
+            int score = SystemMetricsHelper.ComputeBenchmarkScore(avg, ramSpeed);
 
             try
             {

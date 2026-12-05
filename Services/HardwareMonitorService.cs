@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Management;
 using LibreHardwareMonitor.Hardware;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -256,8 +257,7 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
                     continue;
                 }
 
-                double celsius = kelvin - 273.15;
-                if (celsius < 10 || celsius > 115)
+                if (SystemMetricsHelper.ConvertAcpiKelvinToCelsius(kelvin) is not double celsius)
                 {
                     continue;
                 }

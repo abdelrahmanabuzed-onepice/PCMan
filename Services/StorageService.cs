@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -22,11 +23,7 @@ public sealed class StorageService : IStorageService
         var list = new List<DriveHealthItem>();
         foreach (DriveInfo drive in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType == DriveType.Fixed))
         {
-            double totalGb = Math.Round(drive.TotalSize / (1024.0 * 1024.0 * 1024.0), 1);
-            double freeGb = Math.Round(drive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0), 1);
-            double usedGb = Math.Round(totalGb - freeGb, 1);
-            double pct = totalGb > 0 ? Math.Round((usedGb / totalGb) * 100.0, 1) : 0;
-
+            var (usedGb, totalGb, pct) = SystemMetricsHelper.ComputeDriveMetrics(drive.TotalSize, drive.AvailableFreeSpace);
             list.Add(new DriveHealthItem(drive.Name, string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "Local Disk" : drive.VolumeLabel, usedGb, totalGb, pct));
         }
 

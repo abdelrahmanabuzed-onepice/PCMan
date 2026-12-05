@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Management;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -86,9 +87,7 @@ public sealed class BatteryService : IBatteryService
                 // Some OEMs restrict root\wmi battery capacity classes.
             }
 
-            double wearPct = (designCap > 0 && fullCap > 0)
-                ? Math.Round(Math.Max(0, (1.0 - (fullCap / designCap)) * 100.0), 1)
-                : 0;
+            double wearPct = SystemMetricsHelper.ComputeBatteryWearPercent(designCap, fullCap);
 
             return new BatteryHealthReport(true, chargePct, powerSource, dischargeWatts, wearPct, estRuntime);
         }, cancellationToken);

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -184,35 +185,27 @@ public partial class DashboardViewModel : ObservableObject
 
             CpuName = snap.CpuName;
             CpuLoadPercent = snap.CpuLoadPercent;
-            CpuTempDisplay = snap.CpuTempCelsius > 0 ? $"{snap.CpuTempCelsius:0.0} °C" : "N/A";
-            CpuClockDisplay = snap.CpuClockMhz > 0 ? $"{snap.CpuClockMhz:0} MHz" : "N/A";
-            CpuPowerDisplay = snap.CpuPowerWatts > 0 ? $"{snap.CpuPowerWatts:0.0} W" : "AC / Auto";
-            CpuFanDisplay = snap.CpuFanRpm > 0 ? $"{snap.CpuFanRpm:0} RPM" : "Auto (EC)";
+            CpuTempDisplay = SystemMetricsHelper.FormatTemperature(snap.CpuTempCelsius);
+            CpuClockDisplay = SystemMetricsHelper.FormatClockMhz(snap.CpuClockMhz);
+            CpuPowerDisplay = SystemMetricsHelper.FormatPowerWatts(snap.CpuPowerWatts);
+            CpuFanDisplay = SystemMetricsHelper.FormatFanRpm(snap.CpuFanRpm);
 
             GpuName = snap.GpuName;
             GpuLoadPercent = snap.GpuLoadPercent;
-            GpuTempDisplay = snap.GpuTempCelsius > 0 ? $"{snap.GpuTempCelsius:0.0} °C" : "N/A";
-            GpuVramDisplay = snap.GpuVramTotalMb > 0
-                ? $"{snap.GpuVramUsedMb:0} / {snap.GpuVramTotalMb:0} MB"
-                : "N/A";
-            GpuSharedDisplay = snap.GpuSharedTotalGb > 0
-                ? $"{snap.GpuSharedUsedMb / 1024.0:0.0} / {snap.GpuSharedTotalGb:0.0} GB"
-                : "N/A";
-            GpuFanDisplay = snap.GpuFanRpm > 0 ? $"{snap.GpuFanRpm:0} RPM" : "Auto (EC)";
+            GpuTempDisplay = SystemMetricsHelper.FormatTemperature(snap.GpuTempCelsius);
+            GpuVramDisplay = SystemMetricsHelper.FormatVram(snap.GpuVramUsedMb, snap.GpuVramTotalMb);
+            GpuSharedDisplay = SystemMetricsHelper.FormatSharedGpuMemory(snap.GpuSharedUsedMb, snap.GpuSharedTotalGb);
+            GpuFanDisplay = SystemMetricsHelper.FormatFanRpm(snap.GpuFanRpm);
 
             RamLoadPercent = snap.RamLoadPercent;
-            RamUsageDisplay = snap.RamTotalGb > 0
-                ? $"{snap.RamUsedGb:0.0} / {snap.RamTotalGb:0.0} GB"
-                : "N/A";
+            RamUsageDisplay = SystemMetricsHelper.FormatRamUsage(snap.RamUsedGb, snap.RamTotalGb);
 
             LastUpdated = $"Updated {DateTime.Now:HH:mm:ss}";
             TimeSpan up = TimeSpan.FromMilliseconds(Environment.TickCount64);
-            UptimeDisplay = $"Uptime: {(int)up.TotalHours:00}:{up.Minutes:00}:{up.Seconds:00}";
-            ThermalBadge = snap.CpuTempCelsius >= 80 ? "HOT" : snap.CpuTempCelsius >= 65 ? "WARM" : "COOL";
+            UptimeDisplay = SystemMetricsHelper.FormatUptime(up);
+            ThermalBadge = SystemMetricsHelper.ClassifyThermalStatus(snap.CpuTempCelsius);
 
-            int tempPenalty = snap.CpuTempCelsius > 70 ? (int)Math.Min(35, (snap.CpuTempCelsius - 70) * 1.5) : 0;
-            int ramPenalty = snap.RamLoadPercent > 80 ? (int)Math.Min(30, (snap.RamLoadPercent - 80) * 1.5) : 0;
-            GlobalHealthScore = Math.Clamp(100 - tempPenalty - ramPenalty, 25, 100);
+            GlobalHealthScore = SystemMetricsHelper.ComputeHealthScore(snap.CpuTempCelsius, snap.RamLoadPercent);
 
             if (snap.CpuTempCelsius > PeakCpuTempCelsius)
             {

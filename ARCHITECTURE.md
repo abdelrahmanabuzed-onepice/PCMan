@@ -1,0 +1,54 @@
+# PCMan Architecture (Windows WPF — v1.25.0)
+
+> Companion Linux Avalonia edition: **[PCMan.Linux](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux)** (`v1.24.2`)
+
+## 1. Solution & MVVM Structure
+
+`PCMan.sln` separates UI, presentation state, OS/hardware integration, pure deterministic domain logic, and automated tests:
+
+```
+PCMan/
+├── App.xaml / App.xaml.cs          # Composition root & singleton service/ViewModel registry
+├── MainWindow.xaml(.cs)            # WPF-UI FluentWindow navigation shell
+├── app.manifest                    # UAC requireAdministrator + PerMonitorV2 DPI manifest
+├── Models/                         # Immutable record types (HardwareSnapshot, SystemSpecs, ProfilePreset, ...)
+├── Interfaces/                     # Service contracts (IHardwareMonitorService, IOptimizationService, ...)
+├── Services/                       # Windows WMI / LibreHardwareMonitor / Win32 / powercfg implementations
+├── Helpers/                        # Pure, OS-independent calculation, parsing & log-sanitization helpers
+│   ├── SystemMetricsHelper.cs      # Health score, thermal status, RAM/disk/battery/benchmark formulas
+│   └── DiagnosticLogHelper.cs      # Process safety guardrails, AI prompt sanitization, manifest/CLI parsers
+├── ViewModels/                     # CommunityToolkit.Mvvm ObservableObjects + RelayCommands
+├── Views/                          # WPF-UI Pages (DashboardPage, PerformancePage, AiStudioPage, ...)
+└── PCMan.Tests/                    # xUnit test suite (net8.0-windows) covering pure logic & ViewModels
+```
+
+### MVVM Wiring
+- **ViewModels** (`DashboardViewModel`, `PerformanceViewModel`, `AiStudioViewModel`, `DiagnosticsViewModel`, `NetworkViewModel`, `SystemHubViewModel`, `GamesViewModel`, `ProToolsViewModel`, `ItSpecsViewModel`) depend only on `Interfaces/*`, never directly on concrete WMI/Win32 APIs.
+- **Polling & Watchdogs**: `DashboardViewModel` polls `IHardwareMonitorService.GetSnapshot()` every `1500 ms` on a `DispatcherTimer`, updates `GlobalHealthScore` (`25–100`) and `ThermalBadge` (`COOL` / `WARM` / `HOT`), and enforces the Auto Thermal Guard (`82 °C`) and Auto-RAM Watchdog (`< 1.5 GB` free).
+- **Testability**: Pure math, formatting, parsing, sanitization, and safety rules live in `PCMan.Helpers`, and ViewModels are tested in isolation with in-memory interface stubs in `PCMan.Tests` without physical sensors or UAC elevation.
+
+---
+
+## 2. Windows Telemetry Fallback Chain (`HardwareMonitorService`)
+
+Modern Windows systems frequently block kernel-level ring-0 drivers (HVCI / Memory Integrity / antivirus policies). `HardwareMonitorService` therefore uses a two-layer fallback chain:
+
+1. **Layer 1 — `LibreHardwareMonitorLib` (`Computer`)**
+   - Reads CPU package/Tctl/Tdie temperatures, core clocks, package power, SuperIO/motherboard fan RPM, GPU load/temp/dedicated VRAM, and memory load.
+2. **Layer 2 — Universal Windows Fallbacks (WMI + Performance Counters)**
+   - **CPU Clock Fallback**: `PerformanceCounter("Processor Information", "% Processor Performance", "_Total")` scaled against `Win32_Processor.MaxClockSpeed`.
+   - **Thermal Zones**: `Win32_PerfFormattedData_Counters_ThermalZoneInformation` (Kelvin converted to Celsius via `SystemMetricsHelper.ConvertAcpiKelvinToCelsius` with `10–115 °C` sanity bounds), routing `CPU` zones to CPU temperature and `LOC`/`GFX`/`EXT` zones to chassis/GPU fallback.
+   - **Battery Power Fallback**: `root\wmi` `BatteryStatus.DischargeRate` (mW -> W) when package power is unavailable.
+   - **Static Specs & Shared GPU Memory**: `Win32_Processor`, `Win32_ComputerSystem`, `Win32_VideoController`, and `GPU Adapter Memory` (`Shared Usage`) performance counters.
+
+On Linux (`PCMan.Linux`), telemetry instead reads `/etc/os-release`, `/proc/stat`, `/proc/cpuinfo`, `/proc/meminfo`, `/sys/class/hwmon` (`k10temp`, `coretemp`, `zenpower`, `fan*_input`), `/sys/class/thermal/thermal_zone*`, `nvidia-smi`, and `/sys/class/drm/card*/device` (see `PCMan.Linux/ARCHITECTURE.md`).
+
+---
+
+## 3. Safety Guardrails
+
+- **UAC Elevation Manifest (`app.manifest`)**: Requests `requireAdministrator` so `LibreHardwareMonitorLib`, WMI `root\HP\InstrumentedBIOS`, `powercfg`, and Event Log reads function reliably without silent partial failures.
+- **Protected Process Whitelist (`DiagnosticLogHelper.ProtectedProcesses`)**: Prevents `PerformanceService` and `OptimizationService` from terminating or altering priority on critical Windows/session processes (`System`, `Idle`, `Registry`, `smss`, `csrss`, `wininit`, `services`, `lsass`, `svchost`, `dwm`, `explorer`, `fontdrvhost`, `sihost`, `PCMan`) and blocks `ProcessPriorityClass.RealTime`.
+- **`System32` Executable Path Guard (`DiagnosticLogHelper.IsSafeBloatTarget`)**: Before terminating any curated bloat target, verifies the executable path is **not** inside `%WINDIR%\System32`. Heavy AI/dev runtimes (`ollama`, `llama-server`, `LM Studio`, etc.) are excluded unless explicitly opted in.
+- **CPU Cap Clamping**: `ClampCpuCapPercent` restricts processor state caps to `50%–100%` to prevent system starvation.
+- **AI Log Prompt Sanitization (`DiagnosticLogHelper.SanitizeLogText`)**: Strips control characters and redacts Windows/Linux user profile paths (`C:\Users\<USER>`, `/home/<USER>`), `--api-key` flags, `Bearer` tokens, key-value secrets (`password=`, `token=`, `secret=`), and non-loopback IPv4 addresses (`[REDACTED-IP]`) before copying diagnostic bundles to the clipboard or disk.

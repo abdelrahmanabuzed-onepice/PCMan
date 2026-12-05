@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using System.Text.RegularExpressions;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -8,31 +8,12 @@ namespace PCMan.Services;
 /// <summary>
 /// Manages Windows power plans via powercfg and inspects non-critical memory-heavy processes.
 /// </summary>
-public sealed partial class PerformanceService : IPerformanceService
+public sealed class PerformanceService : IPerformanceService
 {
-    private static readonly HashSet<string> ProtectedProcesses = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "System", "Idle", "Registry", "smss", "csrss", "wininit", "services",
-        "lsass", "svchost", "dwm", "explorer", "fontdrvhost", "sihost", "PCMan"
-    };
-
-    [GeneratedRegex(@"GUID:\s*([0-9a-fA-F-]{36})\s*\(([^)]+)\)(\s*\*)?")]
-    private static partial Regex PowerPlanRegex();
-
     public async Task<IReadOnlyList<PowerPlanInfo>> GetPowerPlansAsync(CancellationToken cancellationToken = default)
     {
         string output = await RunPowerCfgAsync("/list", cancellationToken);
-        var plans = new List<PowerPlanInfo>();
-
-        foreach (Match match in PowerPlanRegex().Matches(output))
-        {
-            string guid = match.Groups[1].Value;
-            string name = match.Groups[2].Value.Trim();
-            bool isActive = !string.IsNullOrWhiteSpace(match.Groups[3].Value);
-            plans.Add(new PowerPlanInfo(guid, name, isActive));
-        }
-
-        return plans;
+        return DiagnosticLogHelper.ParsePowerPlans(output);
     }
 
     public async Task<bool> SetActivePowerPlanAsync(string guid, CancellationToken cancellationToken = default)
@@ -56,7 +37,7 @@ public sealed partial class PerformanceService : IPerformanceService
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    if (ProtectedProcesses.Contains(proc.ProcessName) || proc.Id <= 4)
+                    if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName) || proc.Id <= 4)
                     {
                         continue;
                     }
@@ -86,7 +67,7 @@ public sealed partial class PerformanceService : IPerformanceService
         try
         {
             using Process proc = Process.GetProcessById(pid);
-            if (ProtectedProcesses.Contains(proc.ProcessName))
+            if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName))
             {
                 message = $"Protected process '{proc.ProcessName}' cannot be terminated.";
                 return false;
@@ -109,7 +90,7 @@ public sealed partial class PerformanceService : IPerformanceService
         try
         {
             using Process proc = Process.GetProcessById(pid);
-            if (ProtectedProcesses.Contains(proc.ProcessName) || priority == ProcessPriorityClass.RealTime)
+            if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName) || priority == ProcessPriorityClass.RealTime)
             {
                 message = "Cannot change priority for protected process or RealTime.";
                 return false;

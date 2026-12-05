@@ -5,7 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -14,21 +14,9 @@ namespace PCMan.Services;
 /// <summary>
 /// Inspects running llama-server/ollama instances, scans GGUF models, and tests local inference latency.
 /// </summary>
-public sealed partial class AiStudioService : IAiStudioService
+public sealed class AiStudioService : IAiStudioService
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(45) };
-
-    [GeneratedRegex(@"--port\s+(\d+)")]
-    private static partial Regex PortRegex();
-
-    [GeneratedRegex(@"--threads\s+(\d+)")]
-    private static partial Regex ThreadsRegex();
-
-    [GeneratedRegex(@"--fit-ctx\s+(\d+)|--ctx-size\s+(\d+)|-c\s+(\d+)")]
-    private static partial Regex CtxRegex();
-
-    [GeneratedRegex(@"--api-key\s+(\S+)")]
-    private static partial Regex ApiKeyRegex();
 
     public Task<IReadOnlyList<LocalLlmProcessInfo>> DetectRunningServersAsync(CancellationToken cancellationToken = default)
     {
@@ -48,20 +36,7 @@ public sealed partial class AiStudioService : IAiStudioService
                     string cmd = obj["CommandLine"]?.ToString() ?? string.Empty;
                     double memMb = Math.Round(Convert.ToDouble(obj["WorkingSetSize"] ?? 0) / (1024.0 * 1024.0), 1);
 
-                    int port = 11434;
-                    var pm = PortRegex().Match(cmd);
-                    if (pm.Success && int.TryParse(pm.Groups[1].Value, out int parsedPort))
-                    {
-                        port = parsedPort;
-                    }
-
-                    string threads = ThreadsRegex().Match(cmd).Success ? ThreadsRegex().Match(cmd).Groups[1].Value : "auto";
-                    var cm = CtxRegex().Match(cmd);
-                    string ctx = cm.Success ? (cm.Groups[1].Value + cm.Groups[2].Value + cm.Groups[3].Value) : "default";
-                    bool hasMlock = cmd.Contains("mlock", StringComparison.OrdinalIgnoreCase);
-
-                    string flags = $"Port {port} • Threads: {threads} • Ctx: {ctx}" + (hasMlock ? " • mlock ON" : string.Empty);
-                    list.Add(new LocalLlmProcessInfo(pid, name, port, memMb, flags, hasMlock));
+                    list.Add(DiagnosticLogHelper.ParseLlmCommandLine(pid, name, cmd, memMb));
                 }
             }
             catch
@@ -160,10 +135,10 @@ public sealed partial class AiStudioService : IAiStudioService
             foreach (ManagementBaseObject obj in searcher.Get())
             {
                 string cmd = obj["CommandLine"]?.ToString() ?? string.Empty;
-                var m = ApiKeyRegex().Match(cmd);
-                if (m.Success)
+                string? apiKey = DiagnosticLogHelper.ExtractApiKeyFromCommandLine(cmd);
+                if (!string.IsNullOrWhiteSpace(apiKey))
                 {
-                    return m.Groups[1].Value;
+                    return apiKey;
                 }
             }
         }

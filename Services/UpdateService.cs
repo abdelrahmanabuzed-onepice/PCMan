@@ -78,7 +78,13 @@ public sealed class UpdateService : IUpdateService
         }
 
         string cleaned = raw.Trim().TrimStart('v', 'V').Split('-', '+')[0];
-        return Version.TryParse(cleaned, out parsed);
+        if (!Version.TryParse(cleaned, out Version? v))
+        {
+            return false;
+        }
+
+        parsed = new Version(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build), Math.Max(0, v.Revision));
+        return true;
     }
 
     public static OptimizationDiffSummary BuildOptimizationDiff(HardwareSnapshot before, HardwareSnapshot after)

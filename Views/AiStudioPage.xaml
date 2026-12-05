@@ -15,7 +15,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock FontSize="26" FontWeight="Bold" Text="Windows Log Scanner (For Any AI)" />
-                    <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource AppAccentBrush}" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+                    <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding CopyAiPromptCommand}" Content="Copy for AI" Icon="{ui:SymbolIcon Copy24}" />
@@ -25,9 +25,9 @@
             </Grid>
 
             <!-- Scanned Windows Event Logs -->
-            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
-                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="RECENT WINDOWS SYSTEM ERRORS" />
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="RECENT WINDOWS SYSTEM ERRORS" />
                     <ItemsControl ItemsSource="{Binding ScannedLogs}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -48,14 +48,14 @@
             </Border>
 
             <!-- Privacy & Telemetry Cleaner -->
-            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="DEEP PRIVACY &amp; TRACE CLEANER" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="DEEP PRIVACY &amp; TRACE CLEANER" />
                         <TextBlock Margin="0,4,0,0" FontSize="13" Text="{Binding PrivacyStatus}" />
                     </StackPanel>
                     <ui:Button Grid.Column="1" Appearance="Danger" Command="{Binding CleanPrivacyTracesCommand}" Content="Clean All Traces" />

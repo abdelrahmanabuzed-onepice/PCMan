@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -92,9 +93,20 @@ public partial class DiagnosticsViewModel : ObservableObject
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
         string path = System.IO.Path.Combine(desktop, $"PCMan_FullAudit_{DateTime.Now:yyyyMMdd_HHmmss}.md");
 
+        string markdown = BuildMarkdownAuditBundle(specs, snap, errors, DateTime.Now);
+        await System.IO.File.WriteAllTextAsync(path, markdown, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported Markdown Audit Bundle: {path}";
+    }
+
+    public static string BuildMarkdownAuditBundle(
+        SystemSpecs specs,
+        HardwareSnapshot snap,
+        IReadOnlyList<SystemEventItem> errors,
+        DateTime generatedAt)
+    {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("# PCMan Cryo Pro — Full Diagnostic Audit");
-        sb.AppendLine($"- **Generated**: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"- **Generated**: {generatedAt:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine($"- **OS**: {specs.OsName} ({specs.OsVersion}, {specs.Architecture})");
         sb.AppendLine($"- **Motherboard**: {specs.MotherboardManufacturer} {specs.MotherboardProduct} | BIOS `{specs.BiosVersion}`");
         sb.AppendLine($"- **CPU**: {snap.CpuName} (`{snap.CpuLoadPercent}%`, `{snap.CpuTempCelsius}°C`, `{snap.CpuClockMhz} MHz`)");
@@ -110,12 +122,13 @@ public partial class DiagnosticsViewModel : ObservableObject
         {
             foreach (var e in errors)
             {
-                sb.AppendLine($"- `[{e.TimeCreated:yyyy-MM-dd HH:mm:ss}]` **{e.Source}**: {e.Message}");
+                string safeSource = DiagnosticLogHelper.SanitizeLogText(e.Source);
+                string safeMessage = DiagnosticLogHelper.SanitizeLogText(e.Message);
+                sb.AppendLine($"- `[{e.TimeCreated:yyyy-MM-dd HH:mm:ss}]` **{safeSource}**: {safeMessage}");
             }
         }
 
-        await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
-        StatusMessage = $"Exported Markdown Audit Bundle: {path}";
+        return sb.ToString();
     }
 
     [RelayCommand]

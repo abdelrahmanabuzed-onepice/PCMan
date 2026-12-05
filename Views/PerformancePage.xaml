@@ -43,7 +43,7 @@
             Margin="0,0,0,16"
             Padding="16"
             Background="{StaticResource AppSurfaceBrush}"
-            BorderBrush="{StaticResource AppBorderBrush}"
+            BorderBrush="{DynamicResource AppBorderBrush}"
             BorderThickness="1"
             CornerRadius="10">
             <StackPanel>
@@ -56,7 +56,7 @@
                         VerticalAlignment="Center"
                         FontSize="12"
                         FontWeight="SemiBold"
-                        Foreground="{StaticResource AppAccentBrush}"
+                        Foreground="{DynamicResource AppAccentBrush}"
                         Text="{Binding CpuMaxCapPercent, StringFormat=THERMAL CPU CAP: {0}% MAX PROCESSOR STATE}" />
                     <CheckBox
                         Grid.Column="1"
@@ -124,7 +124,7 @@
                 Margin="0,0,0,8"
                 FontSize="14"
                 FontWeight="SemiBold"
-                Foreground="{StaticResource AppAccentBrush}"
+                Foreground="{DynamicResource AppAccentBrush}"
                 Text="WINDOWS POWER PLANS" />
             <ItemsControl ItemsSource="{Binding PowerPlans}">
                 <ItemsControl.ItemsPanel>
@@ -138,7 +138,7 @@
                             Margin="0,0,10,8"
                             Padding="14,10"
                             Background="{StaticResource AppSurfaceBrush}"
-                            BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderBrush="{DynamicResource AppBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8">
                             <StackPanel Orientation="Horizontal">
@@ -177,7 +177,7 @@
                     VerticalAlignment="Center"
                     FontSize="14"
                     FontWeight="SemiBold"
-                    Foreground="{StaticResource AppAccentBrush}"
+                    Foreground="{DynamicResource AppAccentBrush}"
                     Text="TOP MEMORY PROCESSES" />
                 <ui:TextBox
                     Grid.Column="1"
@@ -194,7 +194,7 @@
                             Margin="0,0,0,6"
                             Padding="14,10"
                             Background="{StaticResource AppSurfaceBrush}"
-                            BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderBrush="{DynamicResource AppBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8">
                             <Grid>
@@ -219,7 +219,7 @@
                                     VerticalAlignment="Center"
                                     FontSize="13"
                                     FontWeight="SemiBold"
-                                    Foreground="{StaticResource AppAccentBrush}"
+                                    Foreground="{DynamicResource AppAccentBrush}"
                                     Text="{Binding MemoryMb, StringFormat={}{0:0.0} MB}" />
 
                                 <StackPanel Grid.Column="2" Orientation="Horizontal">

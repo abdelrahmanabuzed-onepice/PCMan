@@ -15,7 +15,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock FontSize="26" FontWeight="Bold" Text="Network &amp; DNS Guard" />
-                    <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource AppAccentBrush}" Text="{Binding AdapterSummary}" />
+                    <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding AdapterSummary}" />
                     <TextBlock Margin="0,2,0,0" FontSize="12" FontWeight="SemiBold" Foreground="#38BDF8" Text="{Binding BandwidthDisplay}" />
                     <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding StatusMessage}" />
                 </StackPanel>
@@ -29,9 +29,9 @@
             </Grid>
 
             <!-- DNS Benchmark Card -->
-            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
-                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="DNS BENCHMARK &amp; FAST-SWITCH" />
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="DNS BENCHMARK &amp; FAST-SWITCH" />
                     <ItemsControl ItemsSource="{Binding DnsBenchmarks}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -44,7 +44,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding ProviderName}" />
                                     <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding PrimaryIp}" />
-                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding AvgLatencyMs, StringFormat={}{0:0.0} ms}" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding AvgLatencyMs, StringFormat={}{0:0.0} ms}" />
                                     <ui:Button Grid.Column="3" Appearance="Primary" Command="{Binding DataContext.ApplyDnsCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Apply" />
                                 </Grid>
                             </DataTemplate>
@@ -53,9 +53,9 @@
                 </StackPanel>
             </Border>
 
-            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
-                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="LIVE LATENCY (PING)" />
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="LIVE LATENCY (PING)" />
                     <ItemsControl ItemsSource="{Binding PingResults}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -66,7 +66,7 @@
                                         <ColumnDefinition Width="120" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Host}" />
-                                    <TextBlock Grid.Column="1" FontSize="14" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding RoundtripMs, StringFormat={}{0} ms}" />
+                                    <TextBlock Grid.Column="1" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding RoundtripMs, StringFormat={}{0} ms}" />
                                     <TextBlock Grid.Column="2" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Status}" />
                                 </Grid>
                             </DataTemplate>
@@ -75,16 +75,16 @@
                 </StackPanel>
             </Border>
 
-            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
-                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="ACTIVE LISTENING TCP PORTS" />
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="ACTIVE LISTENING TCP PORTS" />
                     <ItemsControl ItemsSource="{Binding ListeningPorts}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Margin="0,0,8,8" Padding="10,6" Background="{StaticResource AppBackgroundBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="6">
+                                <Border Margin="0,0,8,8" Padding="10,6" Background="{StaticResource AppBackgroundBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="6">
                                     <TextBlock FontSize="12" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Port, StringFormat=:{0}}" />
                                 </Border>
                             </DataTemplate>

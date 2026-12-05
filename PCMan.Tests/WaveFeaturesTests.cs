@@ -2,6 +2,7 @@ using System.IO;
 using PCMan.Helpers;
 using PCMan.Models;
 using PCMan.Services;
+using PCMan.ViewModels;
 using Xunit;
 
 namespace PCMan.Tests;
@@ -129,6 +130,8 @@ public sealed class WaveFeaturesTests
     [Theory]
     [InlineData("2.0.0", "v2.29.0", true)]
     [InlineData("v2.29.0", "2.29.0", false)]
+    [InlineData("2.29", "v2.29.0", false)]
+    [InlineData("2.29", "v2.30", true)]
     [InlineData("2.29.0", "v1.25.0", false)]
     [InlineData("1.25.0", "v2.0.0-beta", true)]
     [InlineData("invalid", "2.0.0", false)]
@@ -148,5 +151,76 @@ public sealed class WaveFeaturesTests
         Assert.Equal(10.9, diff.RamAfterGb);
         Assert.Contains("-1.50 GB", diff.FormattedSummary);
         Assert.Contains("-8.5°C", diff.FormattedSummary);
+    }
+
+    [Fact]
+    public void ActivityLogService_PersistsAcrossInstances()
+    {
+        string tempLog = Path.Combine(Path.GetTempPath(), $"pcman_test_activity_persist_{Guid.NewGuid():N}.log");
+        try
+        {
+            var first = new ActivityLogService(tempLog);
+            first.Record("System", "Booted");
+            first.Record("Optimize", "Trimmed RAM");
+
+            var reloaded = new ActivityLogService(tempLog);
+            var recent = reloaded.GetRecent(10);
+            Assert.Equal(2, recent.Count);
+            Assert.Equal("Optimize", recent[0].Category);
+            Assert.Equal("Trimmed RAM", recent[0].Message);
+            Assert.Equal("System", recent[1].Category);
+        }
+        finally
+        {
+            if (File.Exists(tempLog)) File.Delete(tempLog);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"C:\\Program Files\\My App\\uninstall.exe\" /S", true, "C:\\Program Files\\My App\\uninstall.exe", "/S")]
+    [InlineData("C:\\Program Files\\App\\unins000.exe /SILENT", true, "C:\\Program Files\\App\\unins000.exe", "/SILENT")]
+    [InlineData("MsiExec.exe /I{1234-5678}", true, "MsiExec.exe", "/I{1234-5678}")]
+    [InlineData("cmd.exe /c calc.exe", false, "", "")]
+    [InlineData("powershell.exe -Command calc", false, "", "")]
+    [InlineData("", false, "", "")]
+    public void SystemInspectorService_TryParseUninstallCommand_ParsesAndRejectsUnsafeShells(
+        string raw, bool expectedOk, string expectedExe, string expectedArgs)
+    {
+        bool ok = SystemInspectorService.TryParseUninstallCommand(raw, out string exe, out string args);
+        Assert.Equal(expectedOk, ok);
+        Assert.Equal(expectedExe, exe);
+        Assert.Equal(expectedArgs, args);
+    }
+
+    [Fact]
+    public void PowerUserService_ParseCsvRow_HandlesCommasAndEscapedQuotes()
+    {
+        string[] cols = PowerUserService.ParseCsvRow("\"\\Vendor\\App \"\"Updater\"\", v2\",\"01/01/2026\",\"Ready\"");
+        Assert.Equal(3, cols.Length);
+        Assert.Equal("\\Vendor\\App \"Updater\", v2", cols[0]);
+        Assert.Equal("01/01/2026", cols[1]);
+        Assert.Equal("Ready", cols[2]);
+    }
+
+    [Fact]
+    public void DiagnosticsViewModel_BuildMarkdownAuditBundle_SanitizesPathsSecretsAndIps()
+    {
+        var specs = new SystemSpecs("Win11", "24H2", "x64", "OEM", "Board", "1.0", "CPU", "8/16", "16 GB", "GPU",
+            Array.Empty<StorageDriveSpec>(), Array.Empty<NetworkAdapterSpec>());
+        var snap = new HardwareSnapshot("CPU", 10, 50, 3000, 15, 0, "GPU", 5, 40, 0, 0, 0, 0, 0, 4, 16, 25, 0);
+        var errors = new[]
+        {
+            new SystemEventItem(new DateTime(2026, 12, 5, 10, 0, 0), "Disk",
+                @"Failed C:\Users\Alice\secret.bin to 198.51.100.9 password=MySecret99")
+        };
+
+        string md = DiagnosticsViewModel.BuildMarkdownAuditBundle(specs, snap, errors, new DateTime(2026, 12, 5, 10, 5, 0));
+
+        Assert.DoesNotContain("Alice", md);
+        Assert.DoesNotContain("198.51.100.9", md);
+        Assert.DoesNotContain("MySecret99", md);
+        Assert.Contains(@"C:\Users\<USER>\secret.bin", md);
+        Assert.Contains("[REDACTED-IP]", md);
+        Assert.Contains("password=[REDACTED]", md);
     }
 }

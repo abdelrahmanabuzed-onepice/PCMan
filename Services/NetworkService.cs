@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -141,13 +143,21 @@ public sealed class NetworkService : INetworkService
             return await RunNetCmdAsync("netsh.exe", $"interface ipv4 set dns name=\"{safeName}\" source=dhcp", cancellationToken);
         }
 
-        string r1 = await RunNetCmdAsync("netsh.exe", $"interface ipv4 set dns name=\"{safeName}\" static {primaryIp} primary", cancellationToken);
-        if (!string.IsNullOrWhiteSpace(secondaryIp))
+        if (!IPAddress.TryParse(primaryIp.Trim(), out IPAddress? pIp) || pIp.AddressFamily != AddressFamily.InterNetwork)
         {
-            await RunNetCmdAsync("netsh.exe", $"interface ipv4 add dns name=\"{safeName}\" {secondaryIp} index=2", cancellationToken);
+            return "Invalid primary IPv4 DNS address.";
         }
 
-        return $"Applied DNS {primaryIp} on '{safeName}'. {r1}".Trim();
+        string cleanPrimary = pIp.ToString();
+        string r1 = await RunNetCmdAsync("netsh.exe", $"interface ipv4 set dns name=\"{safeName}\" static {cleanPrimary} primary", cancellationToken);
+        if (!string.IsNullOrWhiteSpace(secondaryIp) &&
+            IPAddress.TryParse(secondaryIp.Trim(), out IPAddress? sIp) &&
+            sIp.AddressFamily == AddressFamily.InterNetwork)
+        {
+            await RunNetCmdAsync("netsh.exe", $"interface ipv4 add dns name=\"{safeName}\" {sIp} index=2", cancellationToken);
+        }
+
+        return $"Applied DNS {cleanPrimary} on '{safeName}'. {r1}".Trim();
     }
 
     public NetworkSpeedSample SampleBandwidth()

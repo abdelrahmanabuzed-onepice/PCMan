@@ -25,14 +25,14 @@
             </Grid>
 
             <!-- Built-in Benchmark Card -->
-            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppAccentBrush}" BorderThickness="1" CornerRadius="10">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="BUILT-IN BENCHMARK &amp; STRESS LAB" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="BUILT-IN BENCHMARK &amp; STRESS LAB" />
                         <TextBlock Margin="0,4,0,0" FontSize="13" Text="{Binding BenchmarkSummary}" TextWrapping="Wrap" />
                     </StackPanel>
                     <ui:Button Grid.Column="1" Appearance="Primary" Command="{Binding RunBenchmarkCommand}" Content="Run Benchmark" />
@@ -40,18 +40,18 @@
             </Border>
 
             <!-- Windows Repair Tools -->
-            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock VerticalAlignment="Center" Margin="0,0,16,0" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="WINDOWS REPAIR:" />
+                    <TextBlock VerticalAlignment="Center" Margin="0,0,16,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="WINDOWS REPAIR:" />
                     <ui:Button Margin="0,0,8,0" Appearance="Secondary" Command="{Binding RunSfcCommand}" Content="SFC /SCANNOW" />
                     <ui:Button Appearance="Secondary" Command="{Binding RunDismCommand}" Content="DISM RestoreHealth" />
                 </StackPanel>
             </Border>
 
             <!-- Event Log Errors -->
-            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
-                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="RECENT SYSTEM ERROR EVENTS" />
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="RECENT SYSTEM ERROR EVENTS" />
                     <ItemsControl ItemsSource="{Binding RecentErrors}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

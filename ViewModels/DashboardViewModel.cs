@@ -115,6 +115,7 @@ public partial class DashboardViewModel : ObservableObject
             PollingIntervalMs = saved.PollingIntervalMs;
             AutoGameBoostEnabled = saved.AutoGameBoostEnabled;
             AutoMaintenanceMinutes = saved.AutoMaintenanceMinutes;
+            OptimizeStatus = $"Auto Thermal Guard active ({AutoCoolThresholdCelsiusSetting:0}°C threshold).";
         }
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Clamp(PollingIntervalMs, 1000, 10000)) };
@@ -123,6 +124,14 @@ public partial class DashboardViewModel : ObservableObject
         foreach (var p in _profileService.LoadProfiles())
         {
             Profiles.Add(p);
+        }
+
+        if (_activityLogService is not null)
+        {
+            foreach (var oldEntry in _activityLogService.GetRecent(14))
+            {
+                RecentActivity.Add(oldEntry);
+            }
         }
 
         LogActivity("System", "PCMan Cryo Pro initialized.");

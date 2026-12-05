@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using Microsoft.Win32;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -12,7 +13,7 @@ public sealed class PowerUserService : IPowerUserService
 {
     public IReadOnlyList<PathEntryItem> InspectUserPath()
     {
-        string raw = Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User) ?? string.Empty;
+        string raw = ReadRawUserPath();
         var items = new List<PathEntryItem>();
 
         foreach (string part in raw.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -29,7 +30,7 @@ public sealed class PowerUserService : IPowerUserService
     {
         try
         {
-            string raw = Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User) ?? string.Empty;
+            string raw = ReadRawUserPath();
             var parts = raw.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var valid = new List<string>();
             int removed = 0;
@@ -51,13 +52,49 @@ public sealed class PowerUserService : IPowerUserService
                 return "User PATH is already clean (0 broken entries).";
             }
 
-            Environment.SetEnvironmentVariable("Path", string.Join(";", valid), EnvironmentVariableTarget.User);
+            string joined = string.Join(";", valid);
+            if (joined.Contains('%', StringComparison.Ordinal))
+            {
+                using RegistryKey? envKey = Registry.CurrentUser.OpenSubKey("Environment", writable: true);
+                if (envKey is not null)
+                {
+                    envKey.SetValue("Path", joined, RegistryValueKind.ExpandString);
+                }
+                else
+                {
+                    Environment.SetEnvironmentVariable("Path", joined, EnvironmentVariableTarget.User);
+                }
+            }
+            else
+            {
+                Environment.SetEnvironmentVariable("Path", joined, EnvironmentVariableTarget.User);
+            }
+
             return $"Removed {removed} broken User PATH entr{(removed == 1 ? "y" : "ies")}.";
         }
         catch (Exception ex)
         {
             return $"Failed to clean User PATH: {ex.Message}";
         }
+    }
+
+    private static string ReadRawUserPath()
+    {
+        try
+        {
+            using RegistryKey? envKey = Registry.CurrentUser.OpenSubKey("Environment");
+            object? val = envKey?.GetValue("Path", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (val is string s)
+            {
+                return s;
+            }
+        }
+        catch
+        {
+            // Fallback below.
+        }
+
+        return Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User) ?? string.Empty;
     }
 
     public async Task<IReadOnlyList<ScheduledTaskItem>> GetThirdPartyScheduledTasksAsync(CancellationToken cancellationToken = default)
@@ -108,32 +145,38 @@ public sealed class PowerUserService : IPowerUserService
 
     public async Task<string> SetScheduledTaskEnabledAsync(string taskName, bool enable, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(taskName))
+        if (string.IsNullOrWhiteSpace(taskName) || taskName.IndexOfAny(['\r', '\n', '\0']) >= 0)
         {
             return "Invalid task name.";
         }
 
         string flag = enable ? "/enable" : "/disable";
-        string safeName = taskName.Replace("\"", string.Empty);
         try
         {
-            using var p = new Process
+            var psi = new ProcessStartInfo
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "schtasks.exe",
-                    Arguments = $"/change /tn \"{safeName}\" {flag}",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
+                FileName = "schtasks.exe",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
             };
+            psi.ArgumentList.Add("/change");
+            psi.ArgumentList.Add("/tn");
+            psi.ArgumentList.Add(taskName);
+            psi.ArgumentList.Add(flag);
+
+            using var p = new Process { StartInfo = psi };
             p.Start();
+            string stderr = await p.StandardError.ReadToEndAsync(cancellationToken);
             await p.WaitForExitAsync(cancellationToken);
-            return p.ExitCode == 0
-                ? $"Task '{safeName}' {(enable ? "enabled" : "disabled")}."
-                : $"Could not modify '{safeName}' (exit code {p.ExitCode}).";
+            if (p.ExitCode == 0)
+            {
+                return $"Task '{taskName}' {(enable ? "enabled" : "disabled")}.";
+            }
+
+            string errDetail = string.IsNullOrWhiteSpace(stderr) ? $"exit code {p.ExitCode}" : stderr.Trim();
+            return $"Could not modify '{taskName}' ({errDetail}).";
         }
         catch (Exception ex)
         {
@@ -175,17 +218,26 @@ public sealed class PowerUserService : IPowerUserService
         }
     }
 
-    private static string[] ParseCsvRow(string line)
+    public static string[] ParseCsvRow(string line)
     {
         var cols = new List<string>();
         bool inQuotes = false;
         var current = new System.Text.StringBuilder();
 
-        foreach (char ch in line)
+        for (int i = 0; i < line.Length; i++)
         {
+            char ch = line[i];
             if (ch == '"')
             {
-                inQuotes = !inQuotes;
+                if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                {
+                    current.Append('"');
+                    i++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                }
             }
             else if (ch == ',' && !inQuotes)
             {

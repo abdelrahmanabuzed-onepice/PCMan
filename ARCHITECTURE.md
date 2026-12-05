@@ -29,8 +29,8 @@ PCMan/
 │   ├── SparklineHelper.cs          # Rolling 40-sample sparkline coordinates, session stats & turbine speed/color ratios
 │   └── ThemeHelper.cs              # Live 4-preset deep-dark designer theme switcher
 ├── ViewModels/                     # CommunityToolkit.Mvvm ObservableObjects + RelayCommands
-├── Views/                          # WPF-UI Pages + MiniHudWindow.xaml(.cs) borderless always-on-top overlay
-└── PCMan.Tests/                    # xUnit test suite (net8.0-windows, 101 tests) covering pure logic, Wave features & ViewModels
+├── Views/                          # WPF-UI Pages (DynamicResource themed) + MiniHudWindow.xaml(.cs)
+└── PCMan.Tests/                    # xUnit test suite (net8.0-windows, 112 tests) covering pure logic, Wave features & ViewModels
 ```
 
 ### MVVM Wiring
@@ -62,4 +62,5 @@ On Linux (`PCMan.Linux`), telemetry instead reads `/etc/os-release`, `/proc/stat
 - **Protected Process Whitelist (`DiagnosticLogHelper.ProtectedProcesses` & PID Guard)**: Prevents `PerformanceService`, `OptimizationService`, and `ProToolsService.KillProcessOnPortAsync` from terminating or altering priority on critical Windows/session processes (`System`, `Idle`, `Registry`, `smss`, `csrss`, `wininit`, `services`, `lsass`, `svchost`, `dwm`, `explorer`, `fontdrvhost`, `sihost`, `PCMan`), system PIDs (`pid <= 4`), or `Environment.ProcessId` (even if the binary is renamed), and blocks `ProcessPriorityClass.RealTime`.
 - **`System32` / `SysWOW64` Executable Path Guard (`DiagnosticLogHelper.IsSafeBloatTarget`)**: Normalizes paths via `Path.GetFullPath`, fails closed when executable path is missing/inaccessible, and blocks targets inside `%WINDIR%\System32` or `%WINDIR%\SysWOW64`. Heavy AI/dev runtimes (`ollama`, `llama-server`, `LM Studio`, etc.) are excluded unless explicitly opted in.
 - **CPU Cap Clamping**: `ClampCpuCapPercent` restricts processor state caps to `50%–100%` to prevent system starvation.
-- **AI Log Prompt Sanitization (`DiagnosticLogHelper.SanitizeLogText`)**: Strips control characters and redacts Windows/Linux user profile paths (`C:\Users\<USER>`, `/home/<USER>`), URL userinfo (`scheme://user:pass@host` -> `scheme://[REDACTED]@host`), `--api-key` flags, `Bearer` tokens, key-value secrets (`password=`, `token=`, `secret=`), and non-loopback IPv4 addresses (`[REDACTED-IP]`, while preserving version-prefixed quadruples like `Kernel 6.8.0.45` and OS build versions) before copying diagnostic bundles to the clipboard or disk.
+- **AI Log Prompt & Audit Sanitization (`DiagnosticLogHelper.SanitizeLogText`)**: Strips control characters and redacts Windows/Linux user profile paths (`C:\Users\<USER>`, `/home/<USER>`), URL userinfo (`scheme://user:pass@host` -> `scheme://[REDACTED]@host`), `--api-key` flags, `Bearer` tokens, key-value secrets (`password=`, `token=`, `secret=`), and non-loopback IPv4 addresses (`[REDACTED-IP]`, while preserving version-prefixed quadruples like `Kernel 6.8.0.45` and OS build versions) before copying diagnostic bundles to the clipboard or exporting Markdown audit reports to disk.
+- **Uninstaller & Scheduled Task Argument Safety**: `SystemInspectorService.TryParseUninstallCommand` parses quoted/unquoted executable paths and rejects shell interpreters (`cmd.exe`, `powershell`, etc.) rather than invoking `cmd.exe /c`, and `PowerUserService.SetScheduledTaskEnabledAsync` passes task names via `ProcessStartInfo.ArgumentList` while preserving `%VAR%` `REG_EXPAND_SZ` User `PATH` entries.

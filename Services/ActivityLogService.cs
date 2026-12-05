@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using PCMan.Interfaces;
@@ -26,6 +27,59 @@ public sealed class ActivityLogService : IActivityLogService
             Directory.CreateDirectory(dir);
             _logPath = Path.Combine(dir, "activity.log");
         }
+
+        LoadPersistedEntries();
+    }
+
+    private void LoadPersistedEntries()
+    {
+        try
+        {
+            if (!File.Exists(_logPath))
+            {
+                return;
+            }
+
+            foreach (string line in File.ReadLines(_logPath, Encoding.UTF8).TakeLast(200))
+            {
+                if (TryParseLine(line, out ActivityLogEntry? entry) && entry is not null)
+                {
+                    _entries.Insert(0, entry);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore transient read errors on startup.
+        }
+    }
+
+    private static bool TryParseLine(string line, out ActivityLogEntry? entry)
+    {
+        entry = null;
+        if (string.IsNullOrWhiteSpace(line) || !line.StartsWith('['))
+        {
+            return false;
+        }
+
+        int tsEnd = line.IndexOf(']');
+        if (tsEnd <= 1 ||
+            !DateTime.TryParseExact(line[1..tsEnd], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime ts))
+        {
+            return false;
+        }
+
+        int catStart = line.IndexOf('[', tsEnd + 1);
+        int catEnd = catStart >= 0 ? line.IndexOf(']', catStart + 1) : -1;
+        if (catStart < 0 || catEnd <= catStart + 1)
+        {
+            return false;
+        }
+
+        string category = line[(catStart + 1)..catEnd];
+        string message = catEnd + 2 <= line.Length ? line[(catEnd + 2)..] : string.Empty;
+        entry = new ActivityLogEntry(ts, category, message);
+        return true;
     }
 
     public void Record(string category, string message)

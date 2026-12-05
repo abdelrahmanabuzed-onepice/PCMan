@@ -159,9 +159,9 @@ public sealed class SystemInspectorService : ISystemInspectorService
 
     public bool TryLaunchUninstaller(InstalledAppItem app, out string message)
     {
-        if (string.IsNullOrWhiteSpace(app.UninstallCommand))
+        if (!TryParseUninstallCommand(app.UninstallCommand, out string fileName, out string arguments))
         {
-            message = $"No uninstaller registered for {app.Name}.";
+            message = $"No safe uninstaller command registered for {app.Name}.";
             return false;
         }
 
@@ -169,8 +169,8 @@ public sealed class SystemInspectorService : ISystemInspectorService
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = "cmd.exe",
-                Arguments = $"/c {app.UninstallCommand}",
+                FileName = fileName,
+                Arguments = arguments,
                 UseShellExecute = true
             });
             message = $"Launched uninstaller for {app.Name}.";
@@ -181,6 +181,94 @@ public sealed class SystemInspectorService : ISystemInspectorService
             message = $"Failed to launch uninstaller: {ex.Message}";
             return false;
         }
+    }
+
+    public static bool TryParseUninstallCommand(string? command, out string fileName, out string arguments)
+    {
+        fileName = string.Empty;
+        arguments = string.Empty;
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return false;
+        }
+
+        string trimmed = command.Trim();
+        if (trimmed.IndexOfAny(['\r', '\n', '\0']) >= 0)
+        {
+            return false;
+        }
+
+        if (trimmed.StartsWith('"'))
+        {
+            int endQuote = trimmed.IndexOf('"', 1);
+            if (endQuote <= 1)
+            {
+                return false;
+            }
+
+            fileName = trimmed[1..endQuote].Trim();
+            arguments = trimmed[(endQuote + 1)..].Trim();
+        }
+        else
+        {
+            int exeIdx = trimmed.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            if (exeIdx > 0)
+            {
+                int afterExe = exeIdx + 4;
+                if (afterExe == trimmed.Length || char.IsWhiteSpace(trimmed[afterExe]))
+                {
+                    fileName = trimmed[..afterExe].Trim();
+                    arguments = trimmed[afterExe..].Trim();
+                }
+            }
+
+            if (string.IsNullOrEmpty(fileName))
+            {
+                int firstSpace = trimmed.IndexOf(' ');
+                if (firstSpace < 0)
+                {
+                    fileName = trimmed;
+                }
+                else
+                {
+                    fileName = trimmed[..firstSpace].Trim();
+                    arguments = trimmed[(firstSpace + 1)..].Trim();
+                }
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return false;
+        }
+
+        string exeName = Path.GetFileName(fileName);
+        if (exeName.Equals("cmd", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("cmd.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("powershell", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("pwsh", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("pwsh.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("wscript", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("wscript.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("cscript", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("cscript.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("mshta", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("mshta.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            fileName = string.Empty;
+            arguments = string.Empty;
+            return false;
+        }
+
+        if (fileName.IndexOfAny(['&', '|', ';', '<', '>', '`']) >= 0)
+        {
+            fileName = string.Empty;
+            arguments = string.Empty;
+            return false;
+        }
+
+        return true;
     }
 
     public Task<IReadOnlyList<DuplicateOrStaleFileItem>> ScanDownloadsCleanupAsync(CancellationToken cancellationToken = default)

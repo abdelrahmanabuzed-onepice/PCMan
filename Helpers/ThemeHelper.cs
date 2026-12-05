@@ -30,11 +30,26 @@ public static class ThemeHelper
         }
 
         var accentColor = (Color)ColorConverter.ConvertFromString(colors.Accent);
+        var borderColor = (Color)ColorConverter.ConvertFromString(colors.Border);
+        var softColor = (Color)ColorConverter.ConvertFromString(colors.Soft);
+
         Application.Current.Resources["SystemAccentColor"] = accentColor;
         Application.Current.Resources["SystemAccentColorPrimary"] = accentColor;
-        Application.Current.Resources["AppAccentBrush"] = new SolidColorBrush(accentColor);
-        Application.Current.Resources["AppBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors.Border));
-        Application.Current.Resources["AppAccentSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors.Soft));
+        SetOrUpdateBrush(Application.Current.Resources, "AppAccentBrush", accentColor);
+        SetOrUpdateBrush(Application.Current.Resources, "AppBorderBrush", borderColor);
+        SetOrUpdateBrush(Application.Current.Resources, "AppAccentSoftBrush", softColor);
         return true;
+    }
+
+    private static void SetOrUpdateBrush(ResourceDictionary resources, string key, Color color)
+    {
+        if (resources[key] is SolidColorBrush existing && !existing.IsFrozen)
+        {
+            existing.Color = color;
+        }
+        else
+        {
+            resources[key] = new SolidColorBrush(color);
+        }
     }
 }

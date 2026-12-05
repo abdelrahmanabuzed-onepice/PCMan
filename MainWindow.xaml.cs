@@ -100,7 +100,11 @@ public partial class MainWindow : FluentWindow
         PaletteSearchBox.Text = string.Empty;
         RefreshPaletteResults();
         CommandPaletteOverlay.Visibility = Visibility.Visible;
-        PaletteSearchBox.Focus();
+        Dispatcher.InvokeAsync(() =>
+        {
+            PaletteSearchBox.Focus();
+            Keyboard.Focus(PaletteSearchBox);
+        }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     private void RefreshPaletteResults()

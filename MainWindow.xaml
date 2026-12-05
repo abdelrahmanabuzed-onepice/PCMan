@@ -56,14 +56,14 @@
                             Margin="10,0,10,0"
                             Padding="10,3"
                             VerticalAlignment="Center"
-                            Background="{StaticResource AppAccentSoftBrush}"
-                            BorderBrush="{StaticResource AppAccentBrush}"
+                            Background="{DynamicResource AppAccentSoftBrush}"
+                            BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="12">
                             <TextBlock
                                 FontSize="10"
                                 FontWeight="Bold"
-                                Foreground="{StaticResource AppAccentBrush}"
+                                Foreground="{DynamicResource AppAccentBrush}"
                                 Text="CRYO PRO • ADMIN" />
                         </Border>
                         <ui:Button
@@ -141,11 +141,11 @@
                         Margin="12,0,12,14"
                         Padding="14,12"
                         Background="{StaticResource AppSurfaceBrush}"
-                        BorderBrush="{StaticResource AppBorderBrush}"
+                        BorderBrush="{DynamicResource AppBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="10">
                         <StackPanel>
-                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="CRYO-CORE ENGINE" />
+                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Text="CRYO-CORE ENGINE" />
                             <TextBlock Margin="0,3,0,0" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="Active thermal &amp; RAM guard" />
                         </StackPanel>
                     </Border>
@@ -167,11 +167,11 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Background="#F20B101C"
-                BorderBrush="{StaticResource AppAccentBrush}"
+                BorderBrush="{DynamicResource AppAccentBrush}"
                 BorderThickness="1.2"
                 CornerRadius="12">
                 <StackPanel>
-                    <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="QUICK COMMAND PALETTE (CTRL+K • ESC TO CLOSE)" />
+                    <TextBlock FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Text="QUICK COMMAND PALETTE (CTRL+K • ESC TO CLOSE)" />
                     <ui:TextBox
                         x:Name="PaletteSearchBox"
                         Margin="0,8,0,10"
@@ -189,7 +189,7 @@
                                     Tag="{Binding Key}">
                                     <Grid Width="455">
                                         <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Title}" />
-                                        <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{StaticResource AppAccentBrush}" Text="{Binding Category}" />
+                                        <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding Category}" />
                                     </Grid>
                                 </ui:Button>
                             </DataTemplate>

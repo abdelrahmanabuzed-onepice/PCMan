@@ -31,7 +31,6 @@ public partial class DashboardPage : Page
     {
         App.DashboardVm.PropertyChanged -= OnDashboardVmPropertyChanged;
         _fanStoryboard?.Stop(this);
-        App.DashboardVm.StopPolling();
     }
 
     private void OnDashboardVmPropertyChanged(object? sender, PropertyChangedEventArgs e)

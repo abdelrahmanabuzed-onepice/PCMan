@@ -21,14 +21,14 @@
             </Grid>
 
             <!-- Battery Card -->
-            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="BATTERY &amp; POWER INTELLIGENCE" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="BATTERY &amp; POWER INTELLIGENCE" />
                         <TextBlock Margin="0,4,0,2" FontSize="16" FontWeight="Bold" Text="{Binding BatterySummary}" />
                         <TextBlock FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding BatteryDetails}" />
                     </StackPanel>
@@ -40,14 +40,14 @@
             </Border>
 
             <!-- Storage, SMART Health & Duplicates -->
-            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="STORAGE, SMART HEALTH &amp; DOWNLOADS CLEANER" />
+                        <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="STORAGE, SMART HEALTH &amp; DOWNLOADS CLEANER" />
                         <WrapPanel Grid.Column="1">
                             <ui:Button Margin="0,0,8,4" Appearance="Secondary" Command="{Binding ScanLargeFilesCommand}" Content="Large Files" />
                             <ui:Button Margin="0,0,8,4" Appearance="Secondary" Command="{Binding ScanDuplicatesAndInstallersCommand}" Content="Duplicates / Old Installers" />
@@ -68,7 +68,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding FriendlyName}" />
                                     <TextBlock Grid.Column="1" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding MediaType}" />
-                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding HealthStatus}" />
+                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding HealthStatus}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -102,7 +102,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Reason}" />
-                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding SizeMb, StringFormat={}{0:0.0} MB}" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding SizeMb, StringFormat={}{0:0.0} MB}" />
                                     <ui:Button Grid.Column="3" Appearance="Danger" Command="{Binding DataContext.DeleteCleanupFileCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Delete" />
                                 </Grid>
                             </DataTemplate>
@@ -118,7 +118,7 @@
                                         <ColumnDefinition Width="100" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock FontSize="12" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding FullPath}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding SizeMb, StringFormat={}{0:0.0} MB}" />
+                                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding SizeMb, StringFormat={}{0:0.0} MB}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -133,14 +133,14 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Border Margin="0,0,8,0" Padding="16" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                <Border Margin="0,0,8,0" Padding="16" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                     <StackPanel>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="KEY HARDWARE DRIVERS AUDIT" />
+                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="KEY HARDWARE DRIVERS AUDIT" />
                             <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding ScanDriversCommand}" Content="Scan Drivers" />
                         </Grid>
                         <ItemsControl ItemsSource="{Binding KeyDrivers}">
@@ -155,7 +155,7 @@
                                             <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding DeviceName}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock FontSize="10" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding DriverVersion}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource AppAccentBrush}" Text="{Binding DriverDateDisplay}" />
+                                        <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding DriverDateDisplay}" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -163,14 +163,14 @@
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Column="1" Margin="8,0,0,0" Padding="16" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                <Border Grid.Column="1" Margin="8,0,0,0" Padding="16" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                     <StackPanel>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="INSTALLED APPS UNINSTALLER" />
+                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="INSTALLED APPS UNINSTALLER" />
                             <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding ScanInstalledAppsCommand}" Content="Load Apps" />
                         </Grid>
                         <ui:TextBox Margin="0,0,0,8" PlaceholderText="Filter apps..." Text="{Binding AppSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
@@ -187,7 +187,7 @@
                                             <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock FontSize="10" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Publisher}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource AppAccentBrush}" Text="{Binding SizeMb, StringFormat={}{0:0} MB}" />
+                                        <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding SizeMb, StringFormat={}{0:0} MB}" />
                                         <ui:Button Grid.Column="2" Appearance="Danger" Command="{Binding DataContext.UninstallAppCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Uninstall" />
                                     </Grid>
                                 </DataTemplate>
@@ -198,9 +198,9 @@
             </Grid>
 
             <!-- Startup Manager -->
-            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+            <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
-                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="STARTUP &amp; AUTORUN MANAGER" />
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="STARTUP &amp; AUTORUN MANAGER" />
                     <ItemsControl ItemsSource="{Binding StartupEntries}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

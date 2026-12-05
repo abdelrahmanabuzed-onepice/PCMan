@@ -47,14 +47,14 @@
                     <Border
                         Margin="0,0,10,0"
                         Padding="12,5"
-                        Background="{StaticResource AppAccentSoftBrush}"
-                        BorderBrush="{StaticResource AppAccentBrush}"
+                        Background="{DynamicResource AppAccentSoftBrush}"
+                        BorderBrush="{DynamicResource AppAccentBrush}"
                         BorderThickness="1"
                         CornerRadius="8">
                         <TextBlock
                             FontSize="12"
                             FontWeight="Bold"
-                            Foreground="{StaticResource AppAccentBrush}"
+                            Foreground="{DynamicResource AppAccentBrush}"
                             Text="{Binding GlobalHealthScore, StringFormat=HEALTH {0}/100}" />
                     </Border>
                     <TextBlock
@@ -86,7 +86,7 @@
                 Margin="0,0,0,18"
                 Padding="20,16"
                 Background="{StaticResource AppSurfaceBrush}"
-                BorderBrush="{StaticResource AppAccentBrush}"
+                BorderBrush="{DynamicResource AppAccentBrush}"
                 BorderThickness="1"
                 CornerRadius="12">
                 <Grid>
@@ -99,7 +99,7 @@
                         <TextBlock
                             FontSize="15"
                             FontWeight="Bold"
-                            Foreground="{StaticResource AppAccentBrush}"
+                            Foreground="{DynamicResource AppAccentBrush}"
                             Text="Smart Cryo &amp; RAM Boost" />
                         <TextBlock
                             Margin="0,4,0,6"
@@ -108,7 +108,7 @@
                             Text="{Binding OptimizeStatus}"
                             TextWrapping="Wrap" />
                         <CheckBox
-                            Content="Auto Thermal Guard (Cap CPU to 80% if temp reaches 82°C)"
+                            Content="{Binding AutoCoolThresholdCelsiusSetting, StringFormat=Auto Thermal Guard (Cap CPU to 80% if temp reaches {0:0}°C)}"
                             IsChecked="{Binding AutoCoolGuardEnabled}" />
                         <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding Profiles}">
                             <ItemsControl.ItemsPanel>
@@ -144,7 +144,7 @@
                 Margin="0,0,0,18"
                 Padding="18,14"
                 Background="{StaticResource AppSurfaceBrush}"
-                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="12">
                 <Grid>
@@ -168,7 +168,7 @@
                             </Image>
                         </Grid>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="CPU CRYO TURBINE" />
+                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Text="CPU CRYO TURBINE" />
                             <TextBlock FontSize="18" FontWeight="Bold" Text="{Binding CpuFanDisplay}" />
                             <TextBlock FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding CpuTempDisplay, StringFormat=Core Temp: {0}}" />
                         </StackPanel>
@@ -189,7 +189,7 @@
                             </Image>
                         </Grid>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="GPU / CHASSIS COOLING" />
+                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Text="GPU / CHASSIS COOLING" />
                             <TextBlock FontSize="18" FontWeight="Bold" Text="{Binding GpuFanDisplay}" />
                             <TextBlock FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding GpuTempDisplay, StringFormat=Thermal Zone: {0}}" />
                         </StackPanel>
@@ -204,16 +204,16 @@
                     Margin="0,0,10,0"
                     Padding="18"
                     Background="{StaticResource AppSurfaceBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderBrush="{DynamicResource AppBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="12">
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="PROCESSOR (CPU)" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="PROCESSOR (CPU)" />
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="{Binding CpuName}" TextTrimming="CharacterEllipsis" />
                         <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding CpuLoadPercent, StringFormat={}{0:0.0}%}" />
                         <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding CpuLoadPercent}" />
                         <Border Height="38" Margin="0,0,0,12" Padding="4,2" Background="#080C15" CornerRadius="6">
-                            <Polyline Points="{Binding CpuLoadSparkline}" Stroke="{StaticResource AppAccentBrush}" StrokeThickness="1.8" />
+                            <Polyline Points="{Binding CpuLoadSparkline}" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="1.8" />
                         </Border>
                         <UniformGrid Columns="2">
                             <StackPanel Margin="0,0,0,8">
@@ -241,11 +241,11 @@
                     Margin="5,0,5,0"
                     Padding="18"
                     Background="{StaticResource AppSurfaceBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderBrush="{DynamicResource AppBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="12">
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="GRAPHICS (GPU)" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="GRAPHICS (GPU)" />
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="{Binding GpuName}" TextTrimming="CharacterEllipsis" />
                         <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding GpuLoadPercent, StringFormat={}{0:0.0}%}" />
                         <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding GpuLoadPercent}" />
@@ -278,11 +278,11 @@
                     Margin="10,0,0,0"
                     Padding="18"
                     Background="{StaticResource AppSurfaceBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderBrush="{DynamicResource AppBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="12">
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="MEMORY (RAM)" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="MEMORY (RAM)" />
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="System Memory" />
                         <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding RamLoadPercent, StringFormat={}{0:0.0}%}" />
                         <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding RamLoadPercent}" />
@@ -302,7 +302,7 @@
                 Margin="0,0,0,14"
                 Padding="14,10"
                 Background="{StaticResource AppSurfaceBrush}"
-                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="10">
                 <Grid>
@@ -334,11 +334,11 @@
                     Margin="0,0,8,0"
                     Padding="16"
                     Background="{StaticResource AppSurfaceBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderBrush="{DynamicResource AppBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="10">
                     <StackPanel>
-                        <TextBlock Margin="0,0,0,8" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="AUTO-PILOT &amp; THRESHOLDS" />
+                        <TextBlock Margin="0,0,0,8" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="AUTO-PILOT &amp; THRESHOLDS" />
                         <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding DetectedGameStatus}" />
                         <CheckBox Margin="0,6,0,4" Content="Auto-Game Boost (Auto-detect &amp; restore)" IsChecked="{Binding AutoGameBoostEnabled}" />
                         <CheckBox Margin="0,0,0,8" Content="Auto-RAM Watchdog" IsChecked="{Binding AutoRamWatchdogEnabled}" />
@@ -361,7 +361,7 @@
                     Margin="8,0,0,0"
                     Padding="16"
                     Background="{StaticResource AppSurfaceBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderBrush="{DynamicResource AppBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="10">
                     <StackPanel>
@@ -370,7 +370,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="ACTIVITY TIMELINE" />
+                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="ACTIVITY TIMELINE" />
                             <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding ClearActivityLogCommand}" Content="Clear" />
                         </Grid>
                         <ItemsControl ItemsSource="{Binding RecentActivity}">
@@ -383,7 +383,7 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Timestamp, StringFormat={}{0:HH:mm:ss}}" />
-                                        <TextBlock Grid.Column="1" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding Category}" />
+                                        <TextBlock Grid.Column="1" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding Category}" />
                                         <TextBlock Grid.Column="2" FontSize="11" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Message}" TextTrimming="CharacterEllipsis" />
                                     </Grid>
                                 </DataTemplate>

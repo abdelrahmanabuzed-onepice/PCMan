@@ -65,7 +65,7 @@
                         Margin="0,0,0,8"
                         Padding="16,12"
                         Background="{StaticResource AppSurfaceBrush}"
-                        BorderBrush="{StaticResource AppBorderBrush}"
+                        BorderBrush="{DynamicResource AppBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="8">
                         <Grid>
@@ -84,7 +84,7 @@
                                         CornerRadius="4">
                                         <TextBlock
                                             FontSize="11"
-                                            Foreground="{StaticResource AppAccentBrush}"
+                                            Foreground="{DynamicResource AppAccentBrush}"
                                             Text="{Binding Platform}" />
                                     </Border>
                                 </StackPanel>

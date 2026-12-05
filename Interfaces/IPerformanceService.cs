@@ -14,4 +14,5 @@ public interface IPerformanceService
     bool TrySetProcessPriority(int pid, System.Diagnostics.ProcessPriorityClass priority, out string message);
     bool TryTrimProcessMemory(int pid, out string message);
     bool TryOpenProcessLocation(int pid, out string message);
+    bool TrySetAffinityLeaveTwoCores(int pid, out string message) { message = "Not supported."; return false; }
 }

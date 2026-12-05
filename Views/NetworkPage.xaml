@@ -14,16 +14,44 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock FontSize="26" FontWeight="Bold" Text="Network &amp; Ping Guard" />
+                    <TextBlock FontSize="26" FontWeight="Bold" Text="Network &amp; DNS Guard" />
                     <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource AppAccentBrush}" Text="{Binding AdapterSummary}" />
+                    <TextBlock Margin="0,2,0,0" FontSize="12" FontWeight="SemiBold" Foreground="#38BDF8" Text="{Binding BandwidthDisplay}" />
                     <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding StatusMessage}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding RefreshCommand}" Content="Ping Test" Icon="{ui:SymbolIcon ArrowClockwise24}" />
-                    <ui:Button Margin="0,0,8,0" Appearance="Secondary" Command="{Binding FlushDnsCommand}" Content="Flush DNS" />
-                    <ui:Button Appearance="Secondary" Command="{Binding ResetWinsockCommand}" Content="Reset Winsock" />
-                </StackPanel>
+                <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                    <ui:Button Margin="0,0,8,6" Appearance="Primary" Command="{Binding RefreshCommand}" Content="Ping Test" Icon="{ui:SymbolIcon ArrowClockwise24}" />
+                    <ui:Button Margin="0,0,8,6" Appearance="Secondary" Command="{Binding RunDnsBenchmarkCommand}" Content="DNS Benchmark" />
+                    <ui:Button Margin="0,0,8,6" Appearance="Secondary" Command="{Binding ResetDnsDhcpCommand}" Content="Reset DHCP DNS" />
+                    <ui:Button Margin="0,0,8,6" Appearance="Secondary" Command="{Binding FlushDnsCommand}" Content="Flush DNS" />
+                    <ui:Button Margin="0,0,0,6" Appearance="Secondary" Command="{Binding ResetWinsockCommand}" Content="Reset Winsock" />
+                </WrapPanel>
             </Grid>
+
+            <!-- DNS Benchmark Card -->
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="DNS BENCHMARK &amp; FAST-SWITCH" />
+                    <ItemsControl ItemsSource="{Binding DnsBenchmarks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding ProviderName}" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding PrimaryIp}" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding AvgLatencyMs, StringFormat={}{0:0.0} ms}" />
+                                    <ui:Button Grid.Column="3" Appearance="Primary" Command="{Binding DataContext.ApplyDnsCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Apply" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
 
             <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
@@ -37,7 +65,7 @@
                                         <ColumnDefinition Width="120" />
                                         <ColumnDefinition Width="120" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding Host}" />
+                                    <TextBlock FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Host}" />
                                     <TextBlock Grid.Column="1" FontSize="14" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding RoundtripMs, StringFormat={}{0} ms}" />
                                     <TextBlock Grid.Column="2" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Status}" />
                                 </Grid>
@@ -57,7 +85,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Margin="0,0,8,8" Padding="10,6" Background="{StaticResource AppBackgroundBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="6">
-                                    <TextBlock FontSize="12" Text="{Binding Port, StringFormat=:{0}}" />
+                                    <TextBlock FontSize="12" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Port, StringFormat=:{0}}" />
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

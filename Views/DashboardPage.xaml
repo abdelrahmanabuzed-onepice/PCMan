@@ -6,16 +6,12 @@
     Title="Dashboard"
     Foreground="{StaticResource AppTextPrimaryBrush}">
 
-    <Page.Triggers>
-        <EventTrigger RoutedEvent="Loaded">
-            <BeginStoryboard>
-                <Storyboard RepeatBehavior="Forever">
-                    <DoubleAnimation Storyboard.TargetName="CpuFanSpin" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:1.6" />
-                    <DoubleAnimation Storyboard.TargetName="GpuFanSpin" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:2.1" />
-                </Storyboard>
-            </BeginStoryboard>
-        </EventTrigger>
-    </Page.Triggers>
+    <Page.Resources>
+        <Storyboard x:Key="FanSpinStoryboard" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="CpuFanSpin" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:1.8" />
+            <DoubleAnimation Storyboard.TargetName="GpuFanSpin" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:2.2" />
+        </Storyboard>
+    </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,0,8,16">
@@ -35,6 +31,19 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border
+                        Margin="0,0,8,0"
+                        Padding="10,5"
+                        Background="{StaticResource AppSurfaceBrush}"
+                        BorderBrush="{Binding ThermalBadgeColor}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <TextBlock
+                            FontSize="11"
+                            FontWeight="Bold"
+                            Foreground="{Binding ThermalBadgeColor}"
+                            Text="{Binding ThermalBadge}" />
+                    </Border>
                     <Border
                         Margin="0,0,10,0"
                         Padding="12,5"
@@ -59,6 +68,11 @@
                         Appearance="Secondary"
                         Command="{Binding ExportHtmlReportCommand}"
                         Content="HTML Report" />
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Appearance="Secondary"
+                        Command="{Binding CheckForUpdatesCommand}"
+                        Content="Updates" />
                     <ui:Button
                         Appearance="Secondary"
                         Command="{Binding RefreshCommand}"
@@ -197,7 +211,10 @@
                         <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="PROCESSOR (CPU)" />
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="{Binding CpuName}" TextTrimming="CharacterEllipsis" />
                         <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding CpuLoadPercent, StringFormat={}{0:0.0}%}" />
-                        <ProgressBar Height="6" Margin="0,8,0,14" Maximum="100" Value="{Binding CpuLoadPercent}" />
+                        <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding CpuLoadPercent}" />
+                        <Border Height="38" Margin="0,0,0,12" Padding="4,2" Background="#080C15" CornerRadius="6">
+                            <Polyline Points="{Binding CpuLoadSparkline}" Stroke="{StaticResource AppAccentBrush}" StrokeThickness="1.8" />
+                        </Border>
                         <UniformGrid Columns="2">
                             <StackPanel Margin="0,0,0,8">
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="TEMP" />
@@ -231,7 +248,10 @@
                         <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="GRAPHICS (GPU)" />
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="{Binding GpuName}" TextTrimming="CharacterEllipsis" />
                         <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding GpuLoadPercent, StringFormat={}{0:0.0}%}" />
-                        <ProgressBar Height="6" Margin="0,8,0,14" Maximum="100" Value="{Binding GpuLoadPercent}" />
+                        <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding GpuLoadPercent}" />
+                        <Border Height="38" Margin="0,0,0,12" Padding="4,2" Background="#080C15" CornerRadius="6">
+                            <Polyline Points="{Binding GpuLoadSparkline}" Stroke="#38BDF8" StrokeThickness="1.8" />
+                        </Border>
                         <UniformGrid Columns="2">
                             <StackPanel Margin="0,0,0,8">
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="TEMP" />
@@ -265,7 +285,10 @@
                         <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="MEMORY (RAM)" />
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="System Memory" />
                         <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding RamLoadPercent, StringFormat={}{0:0.0}%}" />
-                        <ProgressBar Height="6" Margin="0,8,0,14" Maximum="100" Value="{Binding RamLoadPercent}" />
+                        <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding RamLoadPercent}" />
+                        <Border Height="38" Margin="0,0,0,12" Padding="4,2" Background="#080C15" CornerRadius="6">
+                            <Polyline Points="{Binding RamLoadSparkline}" Stroke="#A78BFA" StrokeThickness="1.8" />
+                        </Border>
                         <StackPanel>
                             <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="IN USE / TOTAL" />
                             <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding RamUsageDisplay}" />
@@ -273,6 +296,102 @@
                     </StackPanel>
                 </Border>
             </UniformGrid>
+
+            <!-- Session Min / Avg / Peak Telemetry Bar -->
+            <Border
+                Margin="0,0,0,14"
+                Padding="14,10"
+                Background="{StaticResource AppSurfaceBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{StaticResource AppTextSecondaryBrush}"
+                        Text="{Binding SessionStatsSummary}" />
+                    <ui:Button
+                        Grid.Column="1"
+                        Appearance="Secondary"
+                        Command="{Binding ResetSessionStatsCommand}"
+                        Content="Reset Session" />
+                </Grid>
+            </Border>
+
+            <!-- Auto-Pilot Settings & Activity Timeline -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    Margin="0,0,8,0"
+                    Padding="16"
+                    Background="{StaticResource AppSurfaceBrush}"
+                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,8" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="AUTO-PILOT &amp; THRESHOLDS" />
+                        <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding DetectedGameStatus}" />
+                        <CheckBox Margin="0,6,0,4" Content="Auto-Game Boost (Auto-detect &amp; restore)" IsChecked="{Binding AutoGameBoostEnabled}" />
+                        <CheckBox Margin="0,0,0,8" Content="Auto-RAM Watchdog" IsChecked="{Binding AutoRamWatchdogEnabled}" />
+
+                        <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding AutoCoolThresholdCelsiusSetting, StringFormat=Thermal Guard Trigger: {0:0}°C}" />
+                        <Slider Margin="0,2,0,8" Minimum="70" Maximum="95" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding AutoCoolThresholdCelsiusSetting}" />
+
+                        <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding RamWatchdogMinFreeGb, StringFormat=RAM Watchdog Min Free: {0:0.0} GB}" />
+                        <Slider Margin="0,2,0,8" Minimum="1.0" Maximum="4.0" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding RamWatchdogMinFreeGb}" />
+
+                        <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding PollingIntervalMs, StringFormat=Polling Speed: {0} ms}" />
+                        <Slider Margin="0,2,0,10" Minimum="1000" Maximum="5000" TickFrequency="500" IsSnapToTickEnabled="True" Value="{Binding PollingIntervalMs}" />
+
+                        <ui:Button Appearance="Primary" Command="{Binding SaveSettingsCommand}" Content="Save Auto-Pilot Settings" />
+                    </StackPanel>
+                </Border>
+
+                <Border
+                    Grid.Column="1"
+                    Margin="8,0,0,0"
+                    Padding="16"
+                    Background="{StaticResource AppSurfaceBrush}"
+                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="ACTIVITY TIMELINE" />
+                            <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding ClearActivityLogCommand}" Content="Clear" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding RecentActivity}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="58" />
+                                            <ColumnDefinition Width="78" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Timestamp, StringFormat={}{0:HH:mm:ss}}" />
+                                        <TextBlock Grid.Column="1" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding Category}" />
+                                        <TextBlock Grid.Column="2" FontSize="11" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Message}" TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </Page>

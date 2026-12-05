@@ -10,9 +10,9 @@
     <ApplicationIcon>Assets\pcman.ico</ApplicationIcon>
     <RootNamespace>PCMan</RootNamespace>
     <AssemblyName>PCMan</AssemblyName>
-    <Version>1.25.0</Version>
-    <AssemblyVersion>1.25.0.0</AssemblyVersion>
-    <FileVersion>1.25.0.0</FileVersion>
+    <Version>2.29.0</Version>
+    <AssemblyVersion>2.29.0.0</AssemblyVersion>
+    <FileVersion>2.29.0.0</FileVersion>
     <DefaultItemExcludes>$(DefaultItemExcludes);PCMan.Tests\**;TestResults\**</DefaultItemExcludes>
   </PropertyGroup>
 

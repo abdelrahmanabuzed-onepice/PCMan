@@ -1,4 +1,4 @@
-# PCMan Architecture (Windows WPF — v1.25.0)
+# PCMan Architecture (Windows WPF — v2.29.0)
 
 > Companion Linux Avalonia edition: **[PCMan.Linux](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux)** (`v1.24.2`)
 
@@ -9,23 +9,34 @@
 ```
 PCMan/
 ├── App.xaml / App.xaml.cs          # Composition root & singleton service/ViewModel registry
-├── MainWindow.xaml(.cs)            # WPF-UI FluentWindow navigation shell
+├── MainWindow.xaml(.cs)            # WPF-UI FluentWindow shell, Mini HUD (Ctrl+M), Pin (Ctrl+T), Command Palette (Ctrl+K)
 ├── app.manifest                    # UAC requireAdministrator + PerMonitorV2 DPI manifest
-├── Models/                         # Immutable record types (HardwareSnapshot, SystemSpecs, ProfilePreset, ...)
-├── Interfaces/                     # Service contracts (IHardwareMonitorService, IOptimizationService, ...)
-├── Services/                       # Windows WMI / LibreHardwareMonitor / Win32 / powercfg implementations
-├── Helpers/                        # Pure, OS-independent calculation, parsing & log-sanitization helpers
+├── Models/                         # Immutable record types (HardwareSnapshot, AppSettings, Wave3–6 models, ...)
+├── Interfaces/                     # Service contracts (IHardwareMonitorService, IAutoPilotServices, IWave3Services, ...)
+├── Services/                       # Windows WMI / LibreHardwareMonitor / Win32 / Registry / HTTP implementations
+│   ├── SettingsService.cs          # JSON settings persistence (%LocalAppData%\PCMan\settings.json) with bounds clamping
+│   ├── ActivityLogService.cs       # Thread-safe audit log (%LocalAppData%\PCMan\Logs\activity.log)
+│   ├── GameDetectorService.cs      # Running PC game detector for Auto-Game Boost & restore
+│   ├── GamingTweaksService.cs      # Game DVR, 1:1 Raw Mouse, Network Throttling & HAGS status
+│   ├── SecurityAuditService.cs     # UAC, Firewall, Antivirus, Pending Reboot & SMBv1 posture scorer
+│   ├── BrowserCacheService.cs      # Safe cache-only cleaner (Chrome, Edge, Brave, Discord, Steam, VS Code)
+│   ├── SystemInspectorService.cs   # Disk SMART/NVMe, signed drivers audit, installed apps & Downloads duplicate/installer scan
+│   ├── PowerUserService.cs         # User PATH validator/cleaner, 3rd-party scheduled tasks & admin/UEFI launchers
+│   └── UpdateService.cs            # GitHub Releases SemVer checker & Before-vs-After OptimizationDiffSummary
+├── Helpers/                        # Pure, OS-independent calculation, parsing, theme & log-sanitization helpers
 │   ├── SystemMetricsHelper.cs      # Health score, thermal status, RAM/disk/battery/benchmark formulas
-│   └── DiagnosticLogHelper.cs      # Process safety guardrails, AI prompt sanitization, manifest/CLI parsers
+│   ├── DiagnosticLogHelper.cs      # Process safety guardrails, AI prompt sanitization, manifest/CLI parsers
+│   ├── SparklineHelper.cs          # Rolling 40-sample sparkline coordinates, session stats & turbine speed/color ratios
+│   └── ThemeHelper.cs              # Live 4-preset deep-dark designer theme switcher
 ├── ViewModels/                     # CommunityToolkit.Mvvm ObservableObjects + RelayCommands
-├── Views/                          # WPF-UI Pages (DashboardPage, PerformancePage, AiStudioPage, ...)
-└── PCMan.Tests/                    # xUnit test suite (net8.0-windows) covering pure logic & ViewModels
+├── Views/                          # WPF-UI Pages + MiniHudWindow.xaml(.cs) borderless always-on-top overlay
+└── PCMan.Tests/                    # xUnit test suite (net8.0-windows, 101 tests) covering pure logic, Wave features & ViewModels
 ```
 
 ### MVVM Wiring
 - **ViewModels** (`DashboardViewModel`, `PerformanceViewModel`, `AiStudioViewModel`, `DiagnosticsViewModel`, `NetworkViewModel`, `SystemHubViewModel`, `GamesViewModel`, `ProToolsViewModel`, `ItSpecsViewModel`) depend only on `Interfaces/*`, never directly on concrete WMI/Win32 APIs.
-- **Polling & Watchdogs**: `DashboardViewModel` polls `IHardwareMonitorService.GetSnapshot()` every `1500 ms` on a `DispatcherTimer`, updates `GlobalHealthScore` (`25–100`) and `ThermalBadge` (`COOL` / `WARM` / `HOT`), and enforces the Auto Thermal Guard (`82 °C`) and Auto-RAM Watchdog (`< 1.5 GB` free).
-- **Testability**: Pure math, formatting, parsing, sanitization, and safety rules live in `PCMan.Helpers`, and ViewModels are tested in isolation with in-memory interface stubs in `PCMan.Tests` without physical sensors or UAC elevation.
+- **Polling, Auto-Pilot & Watchdogs**: `DashboardViewModel` polls `IHardwareMonitorService.GetSnapshot()` on a configurable `DispatcherTimer` (`1000–10000 ms`, default `1500 ms`), updates 40-sample sparklines, session Min/Avg/Peak telemetry, `GlobalHealthScore` (`25–100`), `ThermalBadge` (`COOL` / `WARM` / `HOT`), and dynamic fan turbine speed/glow. It enforces configurable Thermal Guard (`65–95 °C`, default `82 °C`), Auto-RAM Watchdog (`0.5–8.0 GB`, default `1.5 GB`), Auto-Game Boost (`IGameDetectorService`), optional periodic maintenance, persistent `IActivityLogService` auditing, and `UpdateService` SemVer + optimization diff summaries.
+- **Testability**: Pure math, formatting, parsing, sanitization, sparkline/theme logic, and safety rules live in `PCMan.Helpers` / pure static service methods, and ViewModels are tested in isolation with in-memory interface stubs in `PCMan.Tests` without physical sensors or UAC elevation.
 
 ---
 

@@ -12,4 +12,7 @@ public interface INetworkService
     Task<string> ResetWinsockAsync(CancellationToken cancellationToken = default);
     IReadOnlyList<ListeningPortItem> GetListeningPorts(int maxCount = 25);
     string GetActiveAdapterSummary();
+    Task<IReadOnlyList<DnsBenchmarkItem>> RunDnsBenchmarkAsync(CancellationToken cancellationToken = default);
+    Task<string> ApplyDnsPresetAsync(string? primaryIp, string? secondaryIp, CancellationToken cancellationToken = default);
+    NetworkSpeedSample SampleBandwidth();
 }

@@ -13,10 +13,12 @@ public partial class PerformanceViewModel : ObservableObject
 {
     private readonly IPerformanceService _performanceService;
     private readonly IOptimizationService _optimizationService;
+    private List<ProcessInfoItem> _allProcesses = new();
 
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private int _cpuMaxCapPercent = 85;
     [ObservableProperty] private bool _includeAiAndHeavyApps;
+    [ObservableProperty] private string _processSearchQuery = string.Empty;
     [ObservableProperty] private string _statusMessage = "Ready to optimize.";
 
     public ObservableCollection<PowerPlanInfo> PowerPlans { get; } = new();
@@ -49,11 +51,8 @@ public partial class PerformanceViewModel : ObservableObject
                 PowerPlans.Add(plan);
             }
 
-            TopProcesses.Clear();
-            foreach (var proc in procsTask.Result)
-            {
-                TopProcesses.Add(proc);
-            }
+            _allProcesses = procsTask.Result.ToList();
+            ApplyProcessFilter();
 
             StatusMessage = $"Loaded {PowerPlans.Count} power plan(s) and top {TopProcesses.Count} processes.";
         }
@@ -61,6 +60,28 @@ public partial class PerformanceViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    partial void OnProcessSearchQueryChanged(string value) => ApplyProcessFilter();
+
+    private void ApplyProcessFilter()
+    {
+        TopProcesses.Clear();
+        IEnumerable<ProcessInfoItem> items = string.IsNullOrWhiteSpace(ProcessSearchQuery)
+            ? _allProcesses
+            : _allProcesses.Where(p => p.Name.Contains(ProcessSearchQuery, StringComparison.OrdinalIgnoreCase));
+        foreach (var proc in items)
+        {
+            TopProcesses.Add(proc);
+        }
+    }
+
+    [RelayCommand]
+    private void LimitProcessAffinity(ProcessInfoItem? proc)
+    {
+        if (proc is null) return;
+        _performanceService.TrySetAffinityLeaveTwoCores(proc.Pid, out string msg);
+        StatusMessage = msg;
     }
 
     [RelayCommand]

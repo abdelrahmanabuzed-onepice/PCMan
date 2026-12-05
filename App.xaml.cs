@@ -25,15 +25,24 @@ public partial class App : Application
     public static IBenchmarkService Benchmark { get; } = new BenchmarkService(HardwareMonitor);
     public static IProToolsService ProTools { get; } = new ProToolsService();
     public static IProfileAndReportService ProfilesAndReports { get; } = new ProfileAndReportService(Optimization);
+    public static ISettingsService Settings { get; } = new SettingsService();
+    public static IGameDetectorService GameDetector { get; } = new GameDetectorService();
+    public static IActivityLogService ActivityLog { get; } = new ActivityLogService();
+    public static IGamingTweaksService GamingTweaks { get; } = new GamingTweaksService();
+    public static ISecurityAuditService SecurityAudit { get; } = new SecurityAuditService();
+    public static IBrowserCacheService BrowserCache { get; } = new BrowserCacheService();
+    public static ISystemInspectorService SystemInspector { get; } = new SystemInspectorService();
+    public static IPowerUserService PowerUser { get; } = new PowerUserService();
+    public static IUpdateService UpdateChecker { get; } = new UpdateService();
 
-    public static DashboardViewModel DashboardVm { get; } = new(HardwareMonitor, Optimization, PreFlight, ProfilesAndReports, SystemSpecs);
+    public static DashboardViewModel DashboardVm { get; } = new(HardwareMonitor, Optimization, PreFlight, ProfilesAndReports, SystemSpecs, Settings, GameDetector, ActivityLog, UpdateChecker);
     public static GamesViewModel GamesVm { get; } = new(GameLibrary, Performance);
     public static PerformanceViewModel PerformanceVm { get; } = new(Performance, Optimization);
     public static NetworkViewModel NetworkVm { get; } = new(Network);
-    public static SystemHubViewModel SystemHubVm { get; } = new(Storage, Battery, StartupManager, Optimization);
+    public static SystemHubViewModel SystemHubVm { get; } = new(Storage, Battery, StartupManager, Optimization, SystemInspector);
     public static AiStudioViewModel AiStudioVm { get; } = new(Diagnostics, HardwareMonitor, SystemSpecs, Privacy);
     public static DiagnosticsViewModel DiagnosticsVm { get; } = new(Diagnostics, Benchmark, SystemSpecs, HardwareMonitor);
-    public static ProToolsViewModel ProToolsVm { get; } = new(ProTools);
+    public static ProToolsViewModel ProToolsVm { get; } = new(ProTools, GamingTweaks, SecurityAudit, BrowserCache, PowerUser, Settings);
     public static ItSpecsViewModel ItSpecsVm { get; } = new(SystemSpecs);
 
     protected override void OnExit(ExitEventArgs e)

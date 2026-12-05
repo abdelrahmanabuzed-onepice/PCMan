@@ -4,28 +4,28 @@
 
 ## Download Pre-Built Releases
 
-Grab ready-to-run binaries from **[GitHub Releases (v1.25.0)](https://github.com/abdelrahmanabuzed-onepice/PCMan/releases/latest)**:
+Grab ready-to-run binaries from **[GitHub Releases (v2.29.0)](https://github.com/abdelrahmanabuzed-onepice/PCMan/releases/latest)**:
 
-- **Windows Standalone (`win-x64`, self-contained, no runtime needed):** `PCMan_v1.25.0_Standalone_win-x64.exe`
-- **Windows Lite (`win-x64`, requires .NET 8 Desktop Runtime):** `PCMan_v1.25.0_Lite_win-x64.exe`
+- **Windows Standalone (`win-x64`, self-contained, no runtime needed):** `PCMan_v2.29.0_Standalone_win-x64.exe`
+- **Windows Lite (`win-x64`, requires .NET 8 Desktop Runtime):** `PCMan_v2.29.0_Lite_win-x64.exe`
 - **Linux Standalone (`linux-x64`, Avalonia UI):** `PCMan_v1.24.2_Standalone_linux-x64`
 
 > **Note:** On Windows, launching `PCMan` requests Administrator privileges (`requireAdministrator` in `app.manifest`) so `LibreHardwareMonitorLib` and WMI/power-plan controls can read hardware sensors and manage cooling profiles.
 
 ## Key Features
 
-- **Cryo Command Center (Dashboard)**: Live CPU/GPU/RAM telemetry, multi-layer universal Windows thermal zones & clock fallback, animated cooling turbines, Global Health Score (`0–100`), Auto Thermal Guard (`82°C`), and Auto-RAM Watchdog (`< 1.5 GB` free).
+- **Cryo Command Center (Dashboard & Mini HUD)**: Live CPU/GPU/RAM telemetry, 40-sample sparkline graphs, dynamic cooling turbine speed & thermal glow, Session Min/Avg/Peak strip, Floating Mini HUD (`Ctrl+M`), Always-on-Top Pin (`Ctrl+T`), Quick Command Palette (`Ctrl+K`), Global Health Score (`0–100`), persistent Auto-Pilot settings, Auto-Game Boost detector, Activity Timeline log, Before-vs-After optimization diff, and GitHub Auto-Update checker.
 - **Performance & Cooling Controls**:
   - **Silent Cool (`85%` + Passive Cooling)**: Stops hot Turbo Boost spikes & reduces fan noise.
   - **Cool Down (`70%` + Active Cooling)**: Triggers ACPI Active Cooling to spin fans earlier.
   - **BIOS Fan Always On (HP OEM WMI)**: Attempts to toggle `Fan Always On while on AC Power` directly via `root\HP\InstrumentedBIOS`.
   - **Stable Gaming (`85–100%` + Core Parking `100%`)**: Prevents clock dips during gaming.
-  - **RAM Flush & Bloat Killer**: Win32 working-set trimming + safe non-Windows background app closer (with optional `Include AI & Heavy Apps` toggle) + per-process Priority/Trim/Folder/End Task.
+  - **RAM Flush, Process Search & Core Affinity**: Win32 working-set trimming, live process search, `Cores-2` affinity guard, safe non-Windows background app closer (with optional `Include AI & Heavy Apps` toggle), and per-process Priority/Trim/Folder/End Task.
 - **Games Library**: Auto-scans Steam & Epic Games + custom `.exe` support, Windows Game Mode toggle, and Auto Power Boost on launch.
-- **Network & Ping Guard**: Live latency probing, DNS Flush, Winsock Reset, and active listening TCP ports.
-- **System Hub**: Drive capacity bars, Recycle Bin empty, Large File Hunter (`>100 MB`), Update/Shader Cache cleaner, Battery Wear Level & `batteryreport`, and Startup Manager.
-- **Log Scanner (For Any AI)**: Scans recent Windows `System` error events (`journalctl` / `dmesg` on Linux) + hardware snapshot and copies a ready-to-paste prompt for any AI assistant.
-- **Diagnostics, Benchmark & Pro Tools**: Built-in 180-frame CPU pacing & 128 MB RAM bandwidth benchmark, `SFC` / `DISM` launchers, Dark HTML & JSON report exports, Port Killer, SHA-256 verifier, and Windows Services trimmer.
+- **Network, DNS Benchmark & Ping Guard**: Live latency probing, parallel DNS benchmark (Cloudflare, Google, Quad9, OpenDNS) with 1-click `netsh` Apply / DHCP Reset, real-time Download/Upload bandwidth speedometer, DNS Flush, Winsock Reset, and active listening TCP ports.
+- **System Hub & Hardware Inspector**: Drive capacity bars, Disk SMART/NVMe health, Hardware Drivers audit (>2 years flagging), Installed Apps uninstaller helper, Downloads SHA-256 duplicate & stale installer (`>30d`) hunter, Recycle Bin empty, Large File Hunter (`>100 MB`), Update/Shader Cache cleaner, Battery Wear Level & `batteryreport`, and Startup Manager.
+- **Log Scanner (For Any AI)**: Scans recent Windows `System` error events (`journalctl` / `dmesg` on Linux) + sanitized hardware snapshot and copies a ready-to-paste prompt for any AI assistant.
+- **Pro Tools, Security Audit & Diagnostics**: Gaming registry & latency tweaker (Game DVR, 1:1 Raw Mouse, Network Throttling, HAGS status), Windows Security Health Auditor (`0–100` score across UAC/Firewall/AV/Reboot/SMBv1), safe browser/app cache cleaner (cookies/passwords untouched), User `PATH` cleaner, 3rd-party Scheduled Tasks auditor, 4 live Designer Themes (`Cryo Cyan`, `Obsidian Gold`, `Crimson ROG`, `Emerald Matrix`), quick admin/UEFI launchers, 180-frame CPU pacing & 128 MB RAM benchmark, `SFC` / `DISM`, Markdown Audit Bundle + Dark HTML/JSON exports, Port Killer, SHA-256 verifier, and Windows Services trimmer.
 
 ## Build from Source
 
@@ -34,7 +34,7 @@ Grab ready-to-run binaries from **[GitHub Releases (v1.25.0)](https://github.com
 dotnet restore PCMan.sln
 dotnet build PCMan.sln --no-restore -c Release
 dotnet test PCMan.sln --no-build -c Release
-.\Scripts\Publish-To-Desktop.ps1 -Version "1.25.0" -DualRelease
+.\Scripts\Publish-To-Desktop.ps1 -Version "2.29.0" -DualRelease
 ```
 
 ### Linux (`Avalonia UI` — [PCMan.Linux v1.24.2](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux))

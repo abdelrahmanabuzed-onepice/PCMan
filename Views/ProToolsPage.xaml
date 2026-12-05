@@ -14,21 +14,123 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock FontSize="26" FontWeight="Bold" Text="Pro Tools &amp; Services" />
+                    <TextBlock FontSize="26" FontWeight="Bold" Text="Pro Tools, Tweaks &amp; Security" />
                     <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource AppAccentBrush}" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
                 </StackPanel>
                 <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding RefreshCommand}" Content="Refresh" Icon="{ui:SymbolIcon ArrowClockwise24}" />
             </Grid>
 
-            <!-- Shell & Display Quick Controls -->
+            <!-- Gaming Latency Registry Tweaker -->
+            <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="GAMING LATENCY &amp; REGISTRY TWEAKER" />
+                            <TextBlock Margin="0,2,0,0" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding HagsStatus, StringFormat=HAGS GPU Scheduling: {0}}" />
+                        </StackPanel>
+                        <ui:Button Grid.Column="1" Appearance="Primary" Command="{Binding ApplyGamingTweaksCommand}" Content="Apply Tweaks" />
+                    </Grid>
+                    <WrapPanel>
+                        <CheckBox Margin="0,0,16,6" Content="Disable Game DVR Capture" IsChecked="{Binding GameDvrDisabled}" />
+                        <CheckBox Margin="0,0,16,6" Content="Raw 1:1 Mouse Input (No Accel)" IsChecked="{Binding RawMouseEnabled}" />
+                        <CheckBox Margin="0,0,0,6" Content="Disable Network Throttling" IsChecked="{Binding NetworkThrottlingDisabled}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Windows Security Audit + Browser Cache Cleaner -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Margin="0,0,8,0" Padding="16" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="SECURITY AUDIT" />
+                            <ui:Button Grid.Column="1" Appearance="Primary" Command="{Binding RunSecurityAuditCommand}" Content="Run Audit" />
+                        </Grid>
+                        <TextBlock Margin="0,0,0,8" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding SecuritySummary}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding SecurityChecks}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock FontSize="12" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Name}" />
+                                        <TextBlock Grid.Column="1" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding Status}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Margin="8,0,0,0" Padding="16" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="BROWSER &amp; APP CACHE CLEANER" />
+                            <ui:Button Grid.Column="1" Appearance="Danger" Command="{Binding CleanBrowserCachesCommand}" Content="Clean Caches" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding CleanedAppCaches}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock FontSize="12" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding AppName}" />
+                                        <TextBlock Grid.Column="1" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding FreedMb, StringFormat={}{0:0.0} MB}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Shell, Theme Picker & Quick Admin Tools -->
             <Border Margin="0,0,0,14" Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
-                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="DISPLAY, SHELL &amp; DEVELOPER UTILITIES" />
+                    <TextBlock Margin="0,0,0,8" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="LIVE DESIGNER THEME ACCENT" />
+                    <ItemsControl Margin="0,0,0,12" ItemsSource="{Binding ThemeNames}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ui:Button Margin="0,0,8,6" Appearance="Secondary" Command="{Binding DataContext.SwitchThemeCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Margin="0,0,0,10" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="DISPLAY, SHELL, ADMIN APPLETS &amp; DEVELOPER UTILITIES" />
                     <WrapPanel>
                         <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding EnableDarkModeCommand}" Content="Win Dark Mode" />
                         <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding ShowFileExtensionsCommand}" Content="Show Extensions" />
                         <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding RestartExplorerCommand}" Content="Restart Explorer" />
                         <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding OpenDisplaySettingsCommand}" Content="Display Settings" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding LaunchAdminToolCommand}" CommandParameter="taskmgr" Content="Task Manager" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding LaunchAdminToolCommand}" CommandParameter="resmon" Content="Resource Monitor" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding LaunchAdminToolCommand}" CommandParameter="devmgmt" Content="Device Manager" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding LaunchAdminToolCommand}" CommandParameter="eventvwr" Content="Event Viewer" />
+                        <ui:Button Margin="0,0,8,8" Appearance="Danger" Command="{Binding LaunchAdminToolCommand}" CommandParameter="uefi" Content="Reboot to BIOS" />
                         <ui:Button Margin="0,0,8,8" Appearance="Primary" Command="{Binding HashFileCommand}" Content="SHA-256 Verify File" />
                     </WrapPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
@@ -37,6 +139,71 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+
+            <!-- User PATH Inspector & Scheduled Tasks -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Margin="0,0,8,0" Padding="16" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="USER PATH INSPECTOR" />
+                            <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding CleanBrokenPathCommand}" Content="Clean Broken" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding UserPathEntries}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock FontSize="11" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding DirectoryPath}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Margin="8,0,0,0" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="{Binding Status}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Margin="8,0,0,0" Padding="16" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppAccentBrush}" Text="3RD-PARTY SCHEDULED TASKS" />
+                            <ui:Button Grid.Column="1" Appearance="Secondary" Command="{Binding LoadScheduledTasksCommand}" Content="Scan Tasks" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding ScheduledTasks}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding TaskName}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock FontSize="10" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Status}" />
+                                        </StackPanel>
+                                        <ui:Button Grid.Column="1" Appearance="Danger" Command="{Binding DataContext.DisableScheduledTaskCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Disable" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
 
             <!-- Windows Services -->
             <Border Padding="18" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10">
@@ -52,7 +219,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding DisplayName}" />
+                                        <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding DisplayName}" />
                                         <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding ServiceName}" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource AppAccentBrush}" Text="{Binding Status}" />

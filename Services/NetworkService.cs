@@ -11,6 +11,17 @@ namespace PCMan.Services;
 public sealed class NetworkService : INetworkService
 {
     private static readonly string[] ProbeHosts = ["1.1.1.1", "8.8.8.8", "github.com"];
+    private static readonly (string Name, string Primary, string Secondary)[] DnsProviders =
+    [
+        ("Cloudflare", "1.1.1.1", "1.0.0.1"),
+        ("Google Public DNS", "8.8.8.8", "8.8.4.4"),
+        ("Quad9 Security", "9.9.9.9", "149.112.112.112"),
+        ("OpenDNS", "208.67.222.222", "208.67.220.220")
+    ];
+
+    private long _prevRxBytes;
+    private long _prevTxBytes;
+    private DateTime _prevSampleTime = DateTime.MinValue;
 
     public async Task<IReadOnlyList<PingResultItem>> MeasureLatencyAsync(CancellationToken cancellationToken = default)
     {
@@ -82,6 +93,110 @@ public sealed class NetworkService : INetworkService
         {
             return "Adapter status unavailable";
         }
+    }
+
+    public async Task<IReadOnlyList<DnsBenchmarkItem>> RunDnsBenchmarkAsync(CancellationToken cancellationToken = default)
+    {
+        var tasks = DnsProviders.Select(async provider =>
+        {
+            var rtts = new List<long>();
+            for (int i = 0; i < 3; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    using var ping = new Ping();
+                    PingReply reply = await ping.SendPingAsync(provider.Primary, 1500);
+                    if (reply.Status == IPStatus.Success)
+                    {
+                        rtts.Add(reply.RoundtripTime);
+                    }
+                }
+                catch
+                {
+                    // Timeout or unreachable.
+                }
+            }
+
+            bool ok = rtts.Count > 0;
+            double avg = ok ? Math.Round(rtts.Average(), 1) : 9999;
+            return new DnsBenchmarkItem(provider.Name, provider.Primary, provider.Secondary, avg, ok);
+        });
+
+        DnsBenchmarkItem[] results = await Task.WhenAll(tasks);
+        return results.OrderBy(r => r.AvgLatencyMs).ToList();
+    }
+
+    public async Task<string> ApplyDnsPresetAsync(string? primaryIp, string? secondaryIp, CancellationToken cancellationToken = default)
+    {
+        NetworkInterface? up = GetActivePhysicalAdapter();
+        if (up is null)
+        {
+            return "No active network adapter found.";
+        }
+
+        string safeName = up.Name.Replace("\"", string.Empty);
+        if (string.IsNullOrWhiteSpace(primaryIp))
+        {
+            return await RunNetCmdAsync("netsh.exe", $"interface ipv4 set dns name=\"{safeName}\" source=dhcp", cancellationToken);
+        }
+
+        string r1 = await RunNetCmdAsync("netsh.exe", $"interface ipv4 set dns name=\"{safeName}\" static {primaryIp} primary", cancellationToken);
+        if (!string.IsNullOrWhiteSpace(secondaryIp))
+        {
+            await RunNetCmdAsync("netsh.exe", $"interface ipv4 add dns name=\"{safeName}\" {secondaryIp} index=2", cancellationToken);
+        }
+
+        return $"Applied DNS {primaryIp} on '{safeName}'. {r1}".Trim();
+    }
+
+    public NetworkSpeedSample SampleBandwidth()
+    {
+        try
+        {
+            NetworkInterface? up = GetActivePhysicalAdapter();
+            if (up is null)
+            {
+                return new NetworkSpeedSample(0, 0, "DL: 0.0 Mbps  •  UL: 0.0 Mbps");
+            }
+
+            IPv4InterfaceStatistics stats = up.GetIPv4Statistics();
+            DateTime now = DateTime.UtcNow;
+            long rx = stats.BytesReceived;
+            long tx = stats.BytesSent;
+
+            if (_prevSampleTime == DateTime.MinValue)
+            {
+                _prevRxBytes = rx;
+                _prevTxBytes = tx;
+                _prevSampleTime = now;
+                return new NetworkSpeedSample(0, 0, "DL: 0.0 Mbps  •  UL: 0.0 Mbps");
+            }
+
+            double secs = Math.Max(0.2, (now - _prevSampleTime).TotalSeconds);
+            double dlMbps = Math.Max(0, ((rx - _prevRxBytes) * 8.0) / (secs * 1_000_000.0));
+            double ulMbps = Math.Max(0, ((tx - _prevTxBytes) * 8.0) / (secs * 1_000_000.0));
+            _prevRxBytes = rx;
+            _prevTxBytes = tx;
+            _prevSampleTime = now;
+
+            dlMbps = Math.Round(dlMbps, 2);
+            ulMbps = Math.Round(ulMbps, 2);
+            return new NetworkSpeedSample(dlMbps, ulMbps, $"DL: {dlMbps:0.00} Mbps  •  UL: {ulMbps:0.00} Mbps");
+        }
+        catch
+        {
+            return new NetworkSpeedSample(0, 0, "DL: --  •  UL: --");
+        }
+    }
+
+    private static NetworkInterface? GetActivePhysicalAdapter()
+    {
+        return NetworkInterface.GetAllNetworkInterfaces()
+            .FirstOrDefault(n =>
+                n.OperationalStatus == OperationalStatus.Up &&
+                n.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
+                n.NetworkInterfaceType != NetworkInterfaceType.Tunnel);
     }
 
     private static async Task<string> RunNetCmdAsync(string exe, string args, CancellationToken ct)

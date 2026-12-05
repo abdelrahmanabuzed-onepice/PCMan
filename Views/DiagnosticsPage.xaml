@@ -18,7 +18,8 @@
                     <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding StatusMessage}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding ExportReportCommand}" Content="Export Report" />
+                    <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding ExportReportCommand}" Content="Export .TXT" />
+                    <ui:Button Margin="0,0,8,0" Appearance="Secondary" Command="{Binding ExportMarkdownBundleCommand}" Content="Full .MD Audit" />
                     <ui:Button Appearance="Secondary" Command="{Binding LoadEventsCommand}" Content="Refresh Events" Icon="{ui:SymbolIcon ArrowClockwise24}" />
                 </StackPanel>
             </Grid>

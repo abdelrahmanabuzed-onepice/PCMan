@@ -149,6 +149,37 @@ public sealed class PerformanceService : IPerformanceService
         }
     }
 
+    public bool TrySetAffinityLeaveTwoCores(int pid, out string message)
+    {
+        try
+        {
+            int cores = Environment.ProcessorCount;
+            if (cores <= 2)
+            {
+                message = "CPU has 2 or fewer logical cores; skipping affinity limit.";
+                return false;
+            }
+
+            using Process proc = Process.GetProcessById(pid);
+            if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName, pid, Environment.ProcessId))
+            {
+                message = $"Protected process '{proc.ProcessName}' cannot be modified.";
+                return false;
+            }
+
+            int allowedCores = Math.Min(62, cores - 2);
+            long mask = (1L << allowedCores) - 1;
+            proc.ProcessorAffinity = (IntPtr)mask;
+            message = $"Assigned {proc.ProcessName} to {allowedCores}/{cores} cores (2 cores reserved for Windows).";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"Affinity update failed: {ex.Message}";
+            return false;
+        }
+    }
+
     private static async Task<string> RunPowerCfgAsync(string arguments, CancellationToken ct)
     {
         try

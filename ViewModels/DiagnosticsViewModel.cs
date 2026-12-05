@@ -84,6 +84,41 @@ public partial class DiagnosticsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task ExportMarkdownBundleAsync()
+    {
+        SystemSpecs specs = await _specsService.GetSystemSpecsAsync();
+        HardwareSnapshot snap = await Task.Run(() => _hardwareService.GetSnapshot());
+        var errors = await _diagService.GetRecentSystemErrorsAsync(15);
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+        string path = System.IO.Path.Combine(desktop, $"PCMan_FullAudit_{DateTime.Now:yyyyMMdd_HHmmss}.md");
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("# PCMan Cryo Pro — Full Diagnostic Audit");
+        sb.AppendLine($"- **Generated**: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"- **OS**: {specs.OsName} ({specs.OsVersion}, {specs.Architecture})");
+        sb.AppendLine($"- **Motherboard**: {specs.MotherboardManufacturer} {specs.MotherboardProduct} | BIOS `{specs.BiosVersion}`");
+        sb.AppendLine($"- **CPU**: {snap.CpuName} (`{snap.CpuLoadPercent}%`, `{snap.CpuTempCelsius}°C`, `{snap.CpuClockMhz} MHz`)");
+        sb.AppendLine($"- **GPU**: {snap.GpuName} (`{snap.GpuLoadPercent}%`, VRAM `{snap.GpuVramUsedMb}/{snap.GpuVramTotalMb} MB`)");
+        sb.AppendLine($"- **RAM**: `{snap.RamUsedGb}/{snap.RamTotalGb} GB` (`{snap.RamLoadPercent}%`)");
+        sb.AppendLine();
+        sb.AppendLine("## Recent Windows System Errors");
+        if (errors.Count == 0)
+        {
+            sb.AppendLine("- None detected.");
+        }
+        else
+        {
+            foreach (var e in errors)
+            {
+                sb.AppendLine($"- `[{e.TimeCreated:yyyy-MM-dd HH:mm:ss}]` **{e.Source}**: {e.Message}");
+            }
+        }
+
+        await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported Markdown Audit Bundle: {path}";
+    }
+
+    [RelayCommand]
     private async Task RunBenchmarkAsync()
     {
         if (IsBusy)

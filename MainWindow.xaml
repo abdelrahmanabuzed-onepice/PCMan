@@ -51,20 +51,46 @@
                     <ui:ImageIcon Source="pack://application:,,,/Assets/pcman_logo.png" Width="24" Height="24" />
                 </ui:TitleBar.Icon>
                 <ui:TitleBar.Header>
-                    <Border
-                        Margin="10,0,0,0"
-                        Padding="10,3"
-                        VerticalAlignment="Center"
-                        Background="{StaticResource AppAccentSoftBrush}"
-                        BorderBrush="{StaticResource AppAccentBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12">
-                        <TextBlock
-                            FontSize="10"
-                            FontWeight="Bold"
-                            Foreground="{StaticResource AppAccentBrush}"
-                            Text="CRYO PRO • ADMIN" />
-                    </Border>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border
+                            Margin="10,0,10,0"
+                            Padding="10,3"
+                            VerticalAlignment="Center"
+                            Background="{StaticResource AppAccentSoftBrush}"
+                            BorderBrush="{StaticResource AppAccentBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12">
+                            <TextBlock
+                                FontSize="10"
+                                FontWeight="Bold"
+                                Foreground="{StaticResource AppAccentBrush}"
+                                Text="CRYO PRO • ADMIN" />
+                        </Border>
+                        <ui:Button
+                            Margin="0,0,6,0"
+                            Padding="8,3"
+                            Appearance="Secondary"
+                            Click="OnTogglePaletteClick"
+                            Content="Ctrl+K"
+                            FontSize="11"
+                            ToolTip="Open Quick Command Palette (Ctrl+K)" />
+                        <ui:Button
+                            Margin="0,0,6,0"
+                            Padding="8,3"
+                            Appearance="Secondary"
+                            Click="OnToggleMiniHudClick"
+                            Content="Mini HUD"
+                            FontSize="11"
+                            ToolTip="Toggle Floating Mini HUD (Ctrl+M)" />
+                        <ui:Button
+                            x:Name="PinButton"
+                            Padding="8,3"
+                            Appearance="Secondary"
+                            Click="OnTogglePinClick"
+                            Content="Pin"
+                            FontSize="11"
+                            ToolTip="Toggle Always-on-Top (Ctrl+T)" />
+                    </StackPanel>
                 </ui:TitleBar.Header>
             </ui:TitleBar>
 
@@ -126,5 +152,51 @@
                 </ui:NavigationView.PaneFooter>
             </ui:NavigationView>
         </Grid>
+
+        <!-- Quick Command Palette Overlay (Ctrl+K) -->
+        <Border
+            x:Name="CommandPaletteOverlay"
+            Background="#B005080F"
+            Visibility="Collapsed"
+            MouseDown="OnPaletteBackdropClick">
+            <Border
+                Width="520"
+                MaxHeight="420"
+                Margin="0,90,0,0"
+                Padding="16"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Background="#F20B101C"
+                BorderBrush="{StaticResource AppAccentBrush}"
+                BorderThickness="1.2"
+                CornerRadius="12">
+                <StackPanel>
+                    <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" Text="QUICK COMMAND PALETTE (CTRL+K • ESC TO CLOSE)" />
+                    <ui:TextBox
+                        x:Name="PaletteSearchBox"
+                        Margin="0,8,0,10"
+                        PlaceholderText="Type command or page (e.g. Cool, Flush, DNS, HUD, Gold)..."
+                        TextChanged="OnPaletteSearchChanged" />
+                    <ItemsControl x:Name="PaletteResultsList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ui:Button
+                                    Margin="0,0,0,6"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Appearance="Secondary"
+                                    Click="OnPaletteItemClick"
+                                    Tag="{Binding Key}">
+                                    <Grid Width="455">
+                                        <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Title}" />
+                                        <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{StaticResource AppAccentBrush}" Text="{Binding Category}" />
+                                    </Grid>
+                                </ui:Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
 </ui:FluentWindow>

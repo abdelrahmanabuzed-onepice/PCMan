@@ -1,24 +1,64 @@
-# PCMan Obsidian Pro — 20 Releases Roadmap (100 Practical Features)
+# PCMan Cryo Pro — Release History (v1.2.0 → v2.29.0)
 
-| Version | Theme | 5 Practical Features |
+## v2.x Progressive Feature Evolution — 30 Releases (`v2.0.0` → `v2.29.0`)
+
+### Wave 1 — Live Visuals, Mini HUD & Controls (`v2.0.0` – `v2.4.0`)
+| Version | Highlight Feature | Key Additions |
 | :--- | :--- | :--- |
-| **v1.2.0** | **Network & Ping Guard** | 1. Live DNS/Host Ping Monitor (`1.1.1.1`, `8.8.8.8`, `github.com`) · 2. Flush DNS Cache · 3. Winsock Stack Reset · 4. Active TCP Listening Ports Viewer · 5. Adapter Link-Up & Speed Summary |
-| **v1.3.0** | **Storage & Disk Health** | 1. Live Fixed Drive Capacity Bars · 2. One-Click Empty Recycle Bin (`SHEmptyRecycleBin`) · 3. Large File Hunter (`>100 MB`) · 4. Windows Update Download Cache Cleaner · 5. DirectX Shader & Prefetch Cache Cleaner |
-| **v1.4.0** | **Battery & Power Intelligence** | 1. Live Battery % & AC/DC Detection · 2. Battery Wear Level (`Design` vs `FullCharged`) · 3. Discharge Watts & Runtime Estimator · 4. One-Click Travel Saver (`60%` CPU Cap) · 5. Windows `powercfg /batteryreport` Generator |
-| **v1.5.0** | **Startup & Autorun Manager** | 1. Scan `HKCU\...\Run` · 2. Scan `HKLM\...\Run` · 3. Scan Startup Folder · 4. Safe Startup Entry Removal · 5. Add Custom App to Startup |
-| **v1.6.0** | **Local AI Command Center** | 1. Auto-Detect Running `llama-server` / `ollama` · 2. Inspect Active Flags (`threads`, `ctx`, `mlock` warning) · 3. Live Prompt Latency & Token Test · 4. GGUF Model Scanner on Disk · 5. One-Click AI-Ready Prep |
-| **v1.7.0** | **Smart Thermal & Fan Profiles** | 1. 4 Thermal Profiles (`Eco 65%`, `Silent AI 85%`, `Balanced`, `Turbo 100%`) · 2. Multi-Zone ACPI Thermal Readout · 3. Session Peak CPU Temp Tracker · 4. Session Peak Clock Tracker · 5. Configurable Auto-Cool Threshold |
-| **v1.8.0** | **Deep Privacy & Trace Cleaner** | 1. Clear Windows Recent Files · 2. Clear Clipboard History · 3. Clear Explorer `thumbcache_*.db` · 4. Clear Windows Error Reporting (`WER`) Dumps · 5. Live Privacy Audit Score (`0–100%`) |
-| **v1.9.0** | **Process & Priority Control** | 1. Top 20 Memory Processes Table · 2. Set Process Priority (`High`) · 3. Trim Single Process Working Set · 4. Open Process File Location in Explorer · 5. Safe Core-Protected `End Task` |
-| **v1.10.0** | **Gaming & Overlay Optimizer** | 1. Steam Library Auto-Scanner · 2. Epic Games Manifest Scanner · 3. Custom `.exe` Game Adder · 4. Windows Game Mode Registry Toggle · 5. Auto Power Boost on Game Launch |
-| **v1.11.0** | **System Diagnostics & Repair** | 1. Elevated `SFC /SCANNOW` Launcher · 2. Elevated `DISM RestoreHealth` Launcher · 3. Last 10 System Error Events Reader · 4. Export System Health Report (`.txt`) · 5. Startup Pre-Flight Hardware/WMI Check |
-| **v1.12.0** | **Live HUD & Telemetry** | 1. Live System Uptime Counter · 2. Thermal Status Pill (`COOL` / `WARM` / `HOT`) · 3. Dedicated + Shared GPU Memory Split · 4. Universal PerformanceCounter Clock Fallback · 5. Obsidian & Champagne Gold Deep-Dark UI |
-| **v1.13.0** | **Benchmark & Stress Lab** | 1. Built-in 180-Frame CPU Pacing Benchmark · 2. Avg / P95 / Max Spike Latency Metrics · 3. 128 MB RAM Bandwidth Micro-Benchmark · 4. Pre/Post Thermal Delta Readout · 5. Persistent `Logs\benchmarks.csv` History |
-| **v1.14.0** | **Services & Bloatware Control** | 1. Inspect `DiagTrack` Telemetry Service · 2. Inspect `MapsBroker` & `SysMain` · 3. Inspect `WSearch` & `Spooler` · 4. One-Click Service Start/Stop · 5. Real-Time Service Status Refresh |
-| **v1.15.0** | **Display & Shell Controls** | 1. Windows Dark/Light Theme Toggle · 2. Show/Hide File Extensions Toggle · 3. Clean `explorer.exe` Restart · 4. Direct Display Settings Launcher · 5. Multi-Monitor / GPU Inventory in IT Specs |
-| **v1.16.0** | **Developer & Port Utilities** | 1. TCP Port Killer (`netstat -ano` + PID Kill) · 2. SHA-256 File Integrity Hash Verifier · 3. Windows `hosts` File Reader · 4. NuGet/Dev Temp Cache Cleanup · 5. Optional AI/Dev App Kill Guard (`Include AI & Heavy Apps`) |
-| **v1.17.0** | **Scheduled Auto-Pilot & Watchdog** | 1. Background Auto-RAM Watchdog (`<1.5 GB` Free Trigger) · 2. Background Auto-Thermal Guard (`82°C` Trigger) · 3. Live Status Telemetry Banner · 4. Non-Blocking Async Polling · 5. Clean Exit & Resource Disposal |
-| **v1.18.0** | **Profiles & Presets Engine** | 1. `Eco Travel` Preset · 2. `Silent AI` Preset · 3. `Stable Gaming` Preset · 4. `Turbo Max` Preset · 5. JSON Profile Persistence (`%LocalAppData%\PCMan\profiles.json`) |
-| **v1.19.0** | **System Restore & Guardrails** | 1. Export/Backup Active Power Plan (`backup.pow`) · 2. Restore/Import Power Plan · 3. Protected System Process Whitelist · 4. `C:\Windows\System32` Path Guard · 5. Safe UAC Admin Elevation Manifest |
-| **v1.20.0** | **Exportable Dark Reports** | 1. Obsidian Dark-Theme HTML Health Report (Auto-Opens) · 2. JSON System Inventory Export · 3. Clipboard IT Specs Summary Copy · 4. CSV Gamer Simulation Benchmark Script · 5. Versioned Desktop Release Publisher |
-| **v1.21.0** | **Obsidian Pro Flagship** | 1. Real-Time Global Health Score (`0–100`) · 2. One-Click Profile Switcher on Dashboard · 3. Custom Obsidian & Gold `.ico` Branding · 4. Standalone Self-Contained Single-File `.exe` for GitHub · 5. Verified Zero-Warning Release Build |
+| **v2.0.0** | **Live Telemetry Sparkline Graphs** | 40-sample rolling `<Polyline>` sparklines for CPU Load, GPU Load, and RAM on Dashboard (`SparklineHelper`) |
+| **v2.1.0** | **Floating Mini HUD Overlay** | Borderless, draggable, always-on-top compact gaming overlay (`MiniHudWindow`) with 1-click Cool button |
+| **v2.2.0** | **Dynamic Turbine Speed & Thermal Glow** | Fan animation `Storyboard` dynamically scales speed (`0.65x–2.8x`) and color (`#00E5FF` / `#F59E0B` / `#EF4444`) with live temp/load |
+| **v2.3.0** | **Session Min / Avg / Peak Tracker** | Live session Min/Avg/Peak CPU Temp, Peak Clock, and Peak RAM summary strip with Reset button |
+| **v2.4.0** | **Global Shortcuts & Window Pin** | `F5` Refresh, `Ctrl+Shift+O` Optimize, `Ctrl+M` Mini HUD, `Ctrl+T` Always-on-Top Pin toggle |
+
+### Wave 2 — Auto-Pilot, Persistence & Game Detection (`v2.5.0` – `v2.9.0`)
+| Version | Highlight Feature | Key Additions |
+| :--- | :--- | :--- |
+| **v2.5.0** | **Persistent Settings Engine** | JSON settings store in `%LocalAppData%\PCMan\settings.json` with automatic bounds clamping |
+| **v2.6.0** | **Auto-Game Process Detector** | Detects active PC games (`CS2`, `VALORANT`, `GTA V`, `Cyberpunk`, `Fortnite`, etc.), auto-boosts on launch & auto-restores on exit |
+| **v2.7.0** | **Configurable Thresholds & Polling** | Sliders for Thermal Trigger (`70–95°C`), RAM Watchdog (`1.0–4.0 GB`), and Polling Speed (`1000–5000 ms`) |
+| **v2.8.0** | **Activity Timeline & Audit Log** | Persistent timestamped `%LocalAppData%\PCMan\Logs\activity.log` + live Dashboard feed with Clear button |
+| **v2.9.0** | **Scheduled Periodic Maintenance** | Optional interval-based background RAM trim & temp cleanup without interrupting active apps |
+
+### Wave 3 — Gaming Tweaks, Security & Network (`v2.10.0` – `v2.14.0`)
+| Version | Highlight Feature | Key Additions |
+| :--- | :--- | :--- |
+| **v2.10.0** | **Gaming Registry & Latency Tweaker** | Toggle Game DVR Capture, Raw 1:1 Mouse Input (no accel), Network Throttling Index, and HAGS status reader |
+| **v2.11.0** | **Windows Security Health Auditor** | Checks UAC, Firewall profiles, Registered Antivirus, Pending Reboot, and SMBv1 with a `0–100` Security Score |
+| **v2.12.0** | **DNS Benchmark & Fast-Switch** | Parallel 3-ping benchmark for Cloudflare, Google, Quad9, and OpenDNS + 1-click `netsh` Apply / Reset DHCP |
+| **v2.13.0** | **Live Bandwidth Speedometer** | Real-time `IPv4InterfaceStatistics` Download & Upload throughput (`Mbps`) on active adapter |
+| **v2.14.0** | **Deep Browser & App Cache Cleaner** | Safe cache-only cleanup (never touches cookies/passwords) for Chrome, Edge, Brave, Discord, Steam Web, and VS Code |
+
+### Wave 4 — Storage SMART, Drivers, Apps & Duplicates (`v2.15.0` – `v2.19.0`)
+| Version | Highlight Feature | Key Additions |
+| :--- | :--- | :--- |
+| **v2.15.0** | **Disk SMART / NVMe Health** | Reads `MSFT_PhysicalDisk` Media Type (`SSD / NVMe / HDD`) and Health Status (`Healthy / Warning`) |
+| **v2.16.0** | **Key Hardware Drivers Audit** | Audits Display, Network, Audio, Storage, and Bluetooth drivers via `Win32_PnPSignedDriver` & flags drivers > 2 years old |
+| **v2.17.0** | **Installed Apps Uninstaller Helper** | Reads HKLM/HKCU Uninstall keys with live search, publisher, size MB, and 1-click Launch Uninstaller |
+| **v2.18.0** | **Process Search & Core Affinity (`Cores-2`)** | Live process filter box + safe CPU affinity button reserving 2 cores for Windows stability |
+| **v2.19.0** | **Downloads Duplicate & Stale Installer Hunter** | SHA-256 exact duplicate finder & old installer (`>30d`) detector in Downloads with 1-click delete |
+
+### Wave 5 — Power User, Themes & Command Palette (`v2.20.0` – `v2.24.0`)
+| Version | Highlight Feature | Key Additions |
+| :--- | :--- | :--- |
+| **v2.20.0** | **User PATH Inspector & Cleaner** | Validates every User `PATH` folder and removes broken/missing entries in 1 click |
+| **v2.21.0** | **3rd-Party Scheduled Tasks Auditor** | Lists non-Microsoft Windows Scheduled Tasks (`schtasks`) with safe Disable control |
+| **v2.22.0** | **4 Live Designer Deep-Dark Themes** | Switch live between `Cryo Cyan`, `Obsidian Gold`, `Crimson ROG`, and `Emerald Matrix` (persisted in settings) |
+| **v2.23.0** | **Quick Command Palette (`Ctrl+K`)** | Keyboard-driven instant search overlay to jump to any page or run any cooling/network/theme action |
+| **v2.24.0** | **Quick Admin Tools & Reboot-to-BIOS** | 1-click Task Manager, Resource Monitor, Device Manager, Event Viewer, and confirmed Reboot to UEFI/BIOS |
+
+### Wave 6 — Auto-Updater, Diff, Audit & Flagship (`v2.25.0` – `v2.29.0`)
+| Version | Highlight Feature | Key Additions |
+| :--- | :--- | :--- |
+| **v2.25.0** | **GitHub Auto-Update Checker** | Checks GitHub Releases API with semantic version comparison and direct release link opener |
+| **v2.26.0** | **Before-vs-After Optimization Diff** | Displays exact RAM GB and CPU °C delta before and after every Smart Optimize pass |
+| **v2.27.0** | **Comprehensive Markdown Audit Bundle** | Exports full Hardware + Live Telemetry + System Error Logs `.md` audit report to Desktop |
+| **v2.28.0** | **Expanded Automated xUnit Test Suite** | 100+ unit tests covering Sparklines, Settings clamping, Activity Log, Themes, SemVer, and Snapshot Diff |
+| **v2.29.0** | **PCMan Cryo Pro v2 Flagship** | Clean 0-warning Release build, 100% test pass, DualRelease (`Lite` + `Standalone`) ready for GitHub |
+
+---
+
+## v1.x Foundation Releases (`v1.0.0` → `v1.25.0`)
+- **`v1.0.0` – `v1.1.1`**: Core `.NET 8` WPF-UI shell, Universal multi-layer ACPI thermal & PerformanceCounter clock engine, Silent Cool & Stable Gaming modes, Obsidian luxury branding.
+- **`v1.2.0` – `v1.21.0`**: 20 progressive feature builds covering Network & Ping Guard, Storage & Recycle Bin, Battery Intelligence, Startup Manager, Privacy Cleaner, Built-in Benchmark, Services Trimmer, Profiles & Dark HTML Reports.
+- **`v1.22.0` – `v1.25.0`**: Custom 3D Cryo Turbine icon & dark liquid-cooling background, Windows Log Scanner for any AI, Global smooth scrolling fix, Linux Avalonia port (`PCMan.Linux`), and HP WMI `BIOS Fan Always On`.

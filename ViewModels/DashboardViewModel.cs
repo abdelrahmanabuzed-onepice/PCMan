@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,16 +11,31 @@ using PCMan.Models;
 namespace PCMan.ViewModels;
 
 /// <summary>
-/// Live telemetry, startup pre-flight check, Global Health Score, Profiles, and Smart Optimize view model.
+/// Live telemetry, sparklines, session stats, Global Health Score, Profiles, and Smart Optimize view model.
 /// </summary>
 public partial class DashboardViewModel : ObservableObject
 {
+    private const int MaxSparklineSamples = 40;
+
     private readonly IHardwareMonitorService _hardwareService;
     private readonly IOptimizationService _optimizationService;
     private readonly IPreFlightService _preFlightService;
     private readonly IProfileAndReportService _profileService;
     private readonly ISystemSpecsService _specsService;
+    private readonly ISettingsService? _settingsService;
+    private readonly IGameDetectorService? _gameDetectorService;
+    private readonly IActivityLogService? _activityLogService;
+    private readonly IUpdateService? _updateService;
     private readonly DispatcherTimer _timer;
+    private readonly List<double> _cpuLoadHistory = new(MaxSparklineSamples);
+    private readonly List<double> _gpuLoadHistory = new(MaxSparklineSamples);
+    private readonly List<double> _ramLoadHistory = new(MaxSparklineSamples);
+    private double _tempSum;
+    private int _tempSamples;
+    private double _minCpuTempCelsius = double.MaxValue;
+    private double _peakRamUsedGb;
+    private string? _activeDetectedGame;
+    private DateTime _lastAutoMaintenance = DateTime.Now;
     private bool _isSampling;
     private bool _autoCoolTriggered;
     private bool _preFlightRan;
@@ -43,6 +60,11 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private bool _autoCoolGuardEnabled = true;
     [ObservableProperty] private bool _autoRamWatchdogEnabled = true;
     [ObservableProperty] private double _autoCoolThresholdCelsiusSetting = 82.0;
+    [ObservableProperty] private double _ramWatchdogMinFreeGb = 1.5;
+    [ObservableProperty] private int _pollingIntervalMs = 1500;
+    [ObservableProperty] private bool _autoGameBoostEnabled = true;
+    [ObservableProperty] private int _autoMaintenanceMinutes;
+    [ObservableProperty] private string _detectedGameStatus = "No active game detected";
     [ObservableProperty] private double _peakCpuTempCelsius;
     [ObservableProperty] private double _peakCpuClockMhz;
     [ObservableProperty] private bool _isOptimizing;
@@ -50,29 +72,109 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _optimizeStatus = "Auto Thermal Guard active (82°C threshold).";
     [ObservableProperty] private string _uptimeDisplay = "Uptime: 00:00:00";
     [ObservableProperty] private string _thermalBadge = "COOL";
+    [ObservableProperty] private string _thermalBadgeColor = "#00E5FF";
+    [ObservableProperty] private double _fanSpeedRatio = 1.0;
     [ObservableProperty] private int _globalHealthScore = 95;
+    [ObservableProperty] private string _sessionStatsSummary = "Session Stats: Collecting samples...";
+    [ObservableProperty] private PointCollection _cpuLoadSparkline = new();
+    [ObservableProperty] private PointCollection _gpuLoadSparkline = new();
+    [ObservableProperty] private PointCollection _ramLoadSparkline = new();
     [ObservableProperty] private string _lastUpdated = "Waiting for telemetry...";
 
     public ObservableCollection<ProfilePreset> Profiles { get; } = new();
+    public ObservableCollection<ActivityLogEntry> RecentActivity { get; } = new();
 
     public DashboardViewModel(
         IHardwareMonitorService hardwareService,
         IOptimizationService optimizationService,
         IPreFlightService preFlightService,
         IProfileAndReportService profileService,
-        ISystemSpecsService specsService)
+        ISystemSpecsService specsService,
+        ISettingsService? settingsService = null,
+        IGameDetectorService? gameDetectorService = null,
+        IActivityLogService? activityLogService = null,
+        IUpdateService? updateService = null)
     {
         _hardwareService = hardwareService;
         _optimizationService = optimizationService;
         _preFlightService = preFlightService;
         _profileService = profileService;
         _specsService = specsService;
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+        _settingsService = settingsService;
+        _gameDetectorService = gameDetectorService;
+        _activityLogService = activityLogService;
+        _updateService = updateService;
+
+        if (_settingsService is not null)
+        {
+            AppSettings saved = _settingsService.Load();
+            AutoCoolGuardEnabled = saved.AutoCoolGuardEnabled;
+            AutoCoolThresholdCelsiusSetting = saved.AutoCoolThresholdCelsius;
+            AutoRamWatchdogEnabled = saved.AutoRamWatchdogEnabled;
+            RamWatchdogMinFreeGb = saved.RamWatchdogMinFreeGb;
+            PollingIntervalMs = saved.PollingIntervalMs;
+            AutoGameBoostEnabled = saved.AutoGameBoostEnabled;
+            AutoMaintenanceMinutes = saved.AutoMaintenanceMinutes;
+        }
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Clamp(PollingIntervalMs, 1000, 10000)) };
         _timer.Tick += async (_, _) => await RefreshAsync();
 
         foreach (var p in _profileService.LoadProfiles())
         {
             Profiles.Add(p);
+        }
+
+        LogActivity("System", "PCMan Cryo Pro initialized.");
+    }
+
+    partial void OnPollingIntervalMsChanged(int value)
+    {
+        if (_timer is not null)
+        {
+            _timer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(value, 1000, 10000));
+        }
+    }
+
+    [RelayCommand]
+    private void SaveSettings()
+    {
+        if (_settingsService is null)
+        {
+            return;
+        }
+
+        AppSettings current = _settingsService.Load();
+        _settingsService.Save(current with
+        {
+            AutoCoolGuardEnabled = AutoCoolGuardEnabled,
+            AutoCoolThresholdCelsius = AutoCoolThresholdCelsiusSetting,
+            AutoRamWatchdogEnabled = AutoRamWatchdogEnabled,
+            RamWatchdogMinFreeGb = RamWatchdogMinFreeGb,
+            PollingIntervalMs = PollingIntervalMs,
+            AutoGameBoostEnabled = AutoGameBoostEnabled,
+            AutoMaintenanceMinutes = AutoMaintenanceMinutes
+        });
+
+        OptimizeStatus = $"Saved settings (Thermal {AutoCoolThresholdCelsiusSetting:0}°C, RAM Guard {RamWatchdogMinFreeGb:0.0} GB, Poll {PollingIntervalMs} ms).";
+        LogActivity("Settings", OptimizeStatus);
+    }
+
+    [RelayCommand]
+    private void ClearActivityLog()
+    {
+        _activityLogService?.Clear();
+        RecentActivity.Clear();
+    }
+
+    private void LogActivity(string category, string message)
+    {
+        _activityLogService?.Record(category, message);
+        var entry = new ActivityLogEntry(DateTime.Now, category, message);
+        RecentActivity.Insert(0, entry);
+        while (RecentActivity.Count > 15)
+        {
+            RecentActivity.RemoveAt(RecentActivity.Count - 1);
         }
     }
 
@@ -112,6 +214,24 @@ public partial class DashboardViewModel : ObservableObject
         OptimizeStatus = await _profileService.RestorePowerPlanAsync();
     }
 
+    [RelayCommand]
+    private void ResetSessionStats()
+    {
+        _cpuLoadHistory.Clear();
+        _gpuLoadHistory.Clear();
+        _ramLoadHistory.Clear();
+        _tempSum = 0;
+        _tempSamples = 0;
+        _minCpuTempCelsius = double.MaxValue;
+        _peakRamUsedGb = 0;
+        PeakCpuTempCelsius = 0;
+        PeakCpuClockMhz = 0;
+        CpuLoadSparkline = new PointCollection();
+        GpuLoadSparkline = new PointCollection();
+        RamLoadSparkline = new PointCollection();
+        SessionStatsSummary = "Session Stats: Reset — collecting fresh samples...";
+    }
+
     public void StartPolling()
     {
         if (!_preFlightRan)
@@ -143,6 +263,24 @@ public partial class DashboardViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_updateService is null) return;
+        OptimizeStatus = "Checking GitHub Releases for updates...";
+        UpdateCheckResult res = await _updateService.CheckForUpdatesAsync();
+        OptimizeStatus = res.Message;
+        LogActivity("Updater", res.Message);
+        if (res.UpdateAvailable && !string.IsNullOrWhiteSpace(res.ReleaseUrl))
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(res.ReleaseUrl) { UseShellExecute = true });
+            }
+            catch { }
+        }
+    }
+
+    [RelayCommand]
     private async Task SmartOptimizeAsync()
     {
         if (IsOptimizing)
@@ -154,8 +292,12 @@ public partial class DashboardViewModel : ObservableObject
         OptimizeStatus = "Capping CPU boost, flushing RAM, closing background bloat, and cleaning caches...";
         try
         {
+            HardwareSnapshot before = await Task.Run(() => _hardwareService.GetSnapshot());
             OptimizationReport report = await _optimizationService.RunSmartOptimizeAsync(maxCpuPercent: 85);
-            OptimizeStatus = report.SummaryText;
+            HardwareSnapshot after = await Task.Run(() => _hardwareService.GetSnapshot());
+            OptimizationDiffSummary diff = Services.UpdateService.BuildOptimizationDiff(before, after);
+            OptimizeStatus = $"{report.SummaryText}  •  {diff.FormattedSummary}";
+            LogActivity("Optimize", OptimizeStatus);
             await RefreshAsync();
         }
         catch (Exception ex)
@@ -202,17 +344,38 @@ public partial class DashboardViewModel : ObservableObject
             TimeSpan up = TimeSpan.FromMilliseconds(Environment.TickCount64);
             UptimeDisplay = SystemMetricsHelper.FormatUptime(up);
             ThermalBadge = SystemMetricsHelper.ClassifyThermalStatus(snap.CpuTempCelsius);
+            ThermalBadgeColor = SparklineHelper.GetThermalHexColor(snap.CpuTempCelsius);
+            FanSpeedRatio = SparklineHelper.ComputeFanSpeedRatio(snap.CpuTempCelsius, snap.CpuLoadPercent);
 
             GlobalHealthScore = SystemMetricsHelper.ComputeHealthScore(snap.CpuTempCelsius, snap.RamLoadPercent);
 
-            if (snap.CpuTempCelsius > PeakCpuTempCelsius)
+            AppendSparklineSample(_cpuLoadHistory, snap.CpuLoadPercent);
+            AppendSparklineSample(_gpuLoadHistory, snap.GpuLoadPercent);
+            AppendSparklineSample(_ramLoadHistory, snap.RamLoadPercent);
+            CpuLoadSparkline = ToPointCollection(_cpuLoadHistory, 220, 34);
+            GpuLoadSparkline = ToPointCollection(_gpuLoadHistory, 220, 34);
+            RamLoadSparkline = ToPointCollection(_ramLoadHistory, 220, 34);
+
+            if (snap.CpuTempCelsius > 0)
             {
-                PeakCpuTempCelsius = snap.CpuTempCelsius;
+                _tempSum += snap.CpuTempCelsius;
+                _tempSamples++;
+                if (snap.CpuTempCelsius < _minCpuTempCelsius) _minCpuTempCelsius = snap.CpuTempCelsius;
+                if (snap.CpuTempCelsius > PeakCpuTempCelsius) PeakCpuTempCelsius = snap.CpuTempCelsius;
             }
             if (snap.CpuClockMhz > PeakCpuClockMhz)
             {
                 PeakCpuClockMhz = snap.CpuClockMhz;
             }
+            if (snap.RamUsedGb > _peakRamUsedGb)
+            {
+                _peakRamUsedGb = snap.RamUsedGb;
+            }
+
+            double avgTemp = _tempSamples > 0 ? _tempSum / _tempSamples : 0;
+            double safeMinTemp = _minCpuTempCelsius == double.MaxValue ? 0 : _minCpuTempCelsius;
+            SessionStatsSummary = SparklineHelper.FormatSessionStats(
+                safeMinTemp, avgTemp, PeakCpuTempCelsius, PeakCpuClockMhz, _peakRamUsedGb, _cpuLoadHistory.Count);
 
             string? guardNotice = null;
             if (AutoCoolGuardEnabled &&
@@ -224,11 +387,42 @@ public partial class DashboardViewModel : ObservableObject
                 guardNotice = $"Thermal Guard triggered ({Math.Max(snap.CpuTempCelsius, snap.GpuTempCelsius):0.0}°C) -> CPU capped at 80%.";
             }
 
-            if (AutoRamWatchdogEnabled && snap.RamTotalGb > 0 && (snap.RamTotalGb - snap.RamUsedGb) < 1.5)
+            if (AutoRamWatchdogEnabled && snap.RamTotalGb > 0 && (snap.RamTotalGb - snap.RamUsedGb) < RamWatchdogMinFreeGb)
             {
                 double freed = await _optimizationService.FlushRamAsync();
                 string ramNotice = $"Auto-RAM Watchdog freed {freed:0.0} MB (Low free RAM detected).";
                 guardNotice = guardNotice is null ? ramNotice : $"{guardNotice} | {ramNotice}";
+                LogActivity("AutoPilot", ramNotice);
+            }
+
+            if (AutoGameBoostEnabled && _gameDetectorService is not null)
+            {
+                string? detected = await Task.Run(() => _gameDetectorService.DetectRunningGameName());
+                if (detected is not null && _activeDetectedGame is null)
+                {
+                    _activeDetectedGame = detected;
+                    DetectedGameStatus = $"Auto-Boost Active: {detected}";
+                    await _optimizationService.SetGamingStabilityModeAsync(true);
+                    string msg = $"Auto-Game Boost enabled for {detected}.";
+                    guardNotice = guardNotice is null ? msg : $"{guardNotice} | {msg}";
+                    LogActivity("GameBoost", msg);
+                }
+                else if (detected is null && _activeDetectedGame is not null)
+                {
+                    string prev = _activeDetectedGame;
+                    _activeDetectedGame = null;
+                    DetectedGameStatus = "No active game detected";
+                    await _optimizationService.SetGamingStabilityModeAsync(false);
+                    LogActivity("GameBoost", $"{prev} exited -> Restored cool/balanced CPU state.");
+                }
+            }
+
+            if (AutoMaintenanceMinutes > 0 && (DateTime.Now - _lastAutoMaintenance).TotalMinutes >= AutoMaintenanceMinutes)
+            {
+                _lastAutoMaintenance = DateTime.Now;
+                double freedMb = await _optimizationService.FlushRamAsync();
+                var (cacheMb, _) = await _optimizationService.ClearTempCachesAsync();
+                LogActivity("Maintenance", $"Scheduled maintenance freed {freedMb:0.0} MB RAM & {cacheMb:0.0} MB temp cache.");
             }
 
             if (guardNotice is not null)
@@ -240,5 +434,28 @@ public partial class DashboardViewModel : ObservableObject
         {
             _isSampling = false;
         }
+    }
+
+    private static void AppendSparklineSample(List<double> list, double value)
+    {
+        if (list.Count >= MaxSparklineSamples)
+        {
+            list.RemoveAt(0);
+        }
+
+        list.Add(double.IsFinite(value) ? value : 0);
+    }
+
+    private static PointCollection ToPointCollection(IReadOnlyList<double> samples, double width, double height)
+    {
+        var coords = SparklineHelper.ComputeCoordinates(samples, width, height, 0, 100);
+        var collection = new PointCollection(coords.Count);
+        foreach (var (x, y) in coords)
+        {
+            collection.Add(new Point(x, y));
+        }
+
+        collection.Freeze();
+        return collection;
     }
 }

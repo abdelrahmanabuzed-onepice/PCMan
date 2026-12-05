@@ -168,12 +168,22 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <TextBlock
-                Margin="0,0,0,8"
-                FontSize="14"
-                FontWeight="SemiBold"
-                Foreground="{StaticResource AppAccentBrush}"
-                Text="TOP MEMORY PROCESSES" />
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="260" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    VerticalAlignment="Center"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Foreground="{StaticResource AppAccentBrush}"
+                    Text="TOP MEMORY PROCESSES" />
+                <ui:TextBox
+                    Grid.Column="1"
+                    PlaceholderText="Filter processes..."
+                    Text="{Binding ProcessSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
+            </Grid>
 
             <ItemsControl
                 Grid.Row="1"
@@ -219,6 +229,13 @@
                                         Command="{Binding DataContext.BoostProcessPriorityCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                         CommandParameter="{Binding}"
                                         Content="High" />
+                                    <ui:Button
+                                        Margin="0,0,6,0"
+                                        Appearance="Secondary"
+                                        Command="{Binding DataContext.LimitProcessAffinityCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}"
+                                        Content="Cores-2"
+                                        ToolTip="Leave 2 CPU cores free for Windows" />
                                     <ui:Button
                                         Margin="0,0,6,0"
                                         Appearance="Secondary"

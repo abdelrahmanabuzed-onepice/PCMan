@@ -140,6 +140,11 @@ public sealed class ProToolsService : IProToolsService
                 {
                     using Process target = Process.GetProcessById(pid);
                     string name = target.ProcessName;
+                    if (DiagnosticLogHelper.IsProtectedProcess(name, pid, Environment.ProcessId))
+                    {
+                        return $"Protected process '{name}' (PID {pid}) on port {port} cannot be terminated.";
+                    }
+
                     target.Kill(true);
                     return $"Killed {name} (PID {pid}) listening on port {port}.";
                 }

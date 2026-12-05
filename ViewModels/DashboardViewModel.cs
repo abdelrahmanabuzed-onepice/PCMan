@@ -13,8 +13,6 @@ namespace PCMan.ViewModels;
 /// </summary>
 public partial class DashboardViewModel : ObservableObject
 {
-    private const double AutoCoolThresholdCelsius = 82.0;
-
     private readonly IHardwareMonitorService _hardwareService;
     private readonly IOptimizationService _optimizationService;
     private readonly IPreFlightService _preFlightService;
@@ -216,19 +214,26 @@ public partial class DashboardViewModel : ObservableObject
                 PeakCpuClockMhz = snap.CpuClockMhz;
             }
 
+            string? guardNotice = null;
             if (AutoCoolGuardEnabled &&
                 !_autoCoolTriggered &&
                 (snap.CpuTempCelsius >= AutoCoolThresholdCelsiusSetting || snap.GpuTempCelsius >= AutoCoolThresholdCelsiusSetting))
             {
                 _autoCoolTriggered = true;
                 await _optimizationService.SetMaxCpuStateAsync(80);
-                OptimizeStatus = $"Thermal Guard triggered ({Math.Max(snap.CpuTempCelsius, snap.GpuTempCelsius):0.0}°C) -> CPU capped at 80%.";
+                guardNotice = $"Thermal Guard triggered ({Math.Max(snap.CpuTempCelsius, snap.GpuTempCelsius):0.0}°C) -> CPU capped at 80%.";
             }
 
             if (AutoRamWatchdogEnabled && snap.RamTotalGb > 0 && (snap.RamTotalGb - snap.RamUsedGb) < 1.5)
             {
                 double freed = await _optimizationService.FlushRamAsync();
-                OptimizeStatus = $"Auto-RAM Watchdog freed {freed:0.0} MB (Low free RAM detected).";
+                string ramNotice = $"Auto-RAM Watchdog freed {freed:0.0} MB (Low free RAM detected).";
+                guardNotice = guardNotice is null ? ramNotice : $"{guardNotice} | {ramNotice}";
+            }
+
+            if (guardNotice is not null)
+            {
+                OptimizeStatus = guardNotice;
             }
         }
         finally

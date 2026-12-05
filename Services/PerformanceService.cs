@@ -37,7 +37,7 @@ public sealed class PerformanceService : IPerformanceService
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName) || proc.Id <= 4)
+                    if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName, proc.Id, Environment.ProcessId))
                     {
                         continue;
                     }
@@ -67,7 +67,7 @@ public sealed class PerformanceService : IPerformanceService
         try
         {
             using Process proc = Process.GetProcessById(pid);
-            if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName))
+            if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName, pid, Environment.ProcessId))
             {
                 message = $"Protected process '{proc.ProcessName}' cannot be terminated.";
                 return false;
@@ -90,7 +90,7 @@ public sealed class PerformanceService : IPerformanceService
         try
         {
             using Process proc = Process.GetProcessById(pid);
-            if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName) || priority == ProcessPriorityClass.RealTime)
+            if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName, pid, Environment.ProcessId) || priority == ProcessPriorityClass.RealTime)
             {
                 message = "Cannot change priority for protected process or RealTime.";
                 return false;

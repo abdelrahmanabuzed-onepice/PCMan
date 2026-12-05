@@ -9,6 +9,7 @@ public sealed class DiagnosticLogHelperTests
     [Theory]
     [InlineData("System", true)]
     [InlineData("svchost", true)]
+    [InlineData("svchost.exe", true)]
     [InlineData("EXPLORER", true)]
     [InlineData("PCMan", true)]
     [InlineData("", true)]
@@ -21,15 +22,32 @@ public sealed class DiagnosticLogHelperTests
     }
 
     [Theory]
+    [InlineData("PCMan_v1.25.0_Standalone_win-x64", 4242, 4242, true)]
+    [InlineData("RenamedWorker", 4, 4242, true)]
+    [InlineData("RenamedWorker", 0, 4242, true)]
+    [InlineData("chrome", 9001, 4242, false)]
+    public void IsProtectedProcess_WithPid_ProtectsSystemPidsAndSelfEvenWhenRenamed(
+        string? name, int pid, int currentPid, bool expectedProtected)
+    {
+        Assert.Equal(expectedProtected, DiagnosticLogHelper.IsProtectedProcess(name, pid, currentPid));
+    }
+
+    [Theory]
     [InlineData("Discord", @"C:\Users\Alice\AppData\Local\Discord\Discord.exe", false, @"C:\Windows", true)]
+    [InlineData("Discord.exe", @"C:\Users\Alice\AppData\Local\Discord\Discord.exe", false, @"C:\Windows", true)]
     [InlineData("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", false, @"C:\Windows", true)]
     [InlineData("ollama", @"C:\Users\Alice\AppData\Local\Programs\Ollama\ollama.exe", false, @"C:\Windows", false)]
     [InlineData("ollama", @"C:\Users\Alice\AppData\Local\Programs\Ollama\ollama.exe", true, @"C:\Windows", true)]
     [InlineData("svchost", @"C:\Windows\System32\svchost.exe", true, @"C:\Windows", false)]
     [InlineData("Discord", @"C:\Windows\System32\spoofed.exe", true, @"C:\Windows", false)]
+    [InlineData("Discord", "C:/Windows/System32/spoofed.exe", true, @"C:\Windows", false)]
+    [InlineData("Discord", @"C:\Windows\Temp\..\System32\spoofed.exe", true, @"C:\Windows", false)]
+    [InlineData("Discord", @"C:\Windows\SysWOW64\spoofed.exe", true, @"C:\Windows", false)]
+    [InlineData("Discord", null, true, @"C:\Windows", false)]
+    [InlineData("Discord", "", true, @"C:\Windows", false)]
     [InlineData("notepad", @"C:\Windows\System32\notepad.exe", true, @"C:\Windows", false)]
     public void IsSafeBloatTarget_RespectsWhitelistAndSystem32Guard(
-        string procName, string exePath, bool includeAi, string winDir, bool expectedSafe)
+        string procName, string? exePath, bool includeAi, string winDir, bool expectedSafe)
     {
         Assert.Equal(expectedSafe, DiagnosticLogHelper.IsSafeBloatTarget(procName, exePath, includeAi, winDir));
     }
@@ -39,6 +57,7 @@ public sealed class DiagnosticLogHelperTests
     {
         string raw = "Error at C:\\Users\\JohnDoe\\Desktop\\app.log\r\n" +
                      "llama-server --api-key sk-secret-12345 Authorization: Bearer eyJhbGciOiJIUzI1NiJ9\n" +
+                     "proxy=https://alice:S3cr3tPass@203.0.113.42/v1 Kernel 6.8.0.45 Driver version 31.0.15.102\n" +
                      "password=MySecret!99 remote=203.0.113.42 local=127.0.0.1\x07";
 
         string sanitized = DiagnosticLogHelper.SanitizeLogText(raw);
@@ -49,6 +68,10 @@ public sealed class DiagnosticLogHelperTests
         Assert.Contains("--api-key [REDACTED]", sanitized);
         Assert.DoesNotContain("eyJhbGciOiJIUzI1NiJ9", sanitized);
         Assert.Contains("Bearer [REDACTED]", sanitized);
+        Assert.DoesNotContain("alice:S3cr3tPass", sanitized);
+        Assert.Contains("https://[REDACTED]@[REDACTED-IP]/v1", sanitized);
+        Assert.Contains("Kernel 6.8.0.45", sanitized);
+        Assert.Contains("Driver version 31.0.15.102", sanitized);
         Assert.DoesNotContain("MySecret!99", sanitized);
         Assert.Contains("password=[REDACTED]", sanitized);
         Assert.DoesNotContain("203.0.113.42", sanitized);
@@ -62,7 +85,7 @@ public sealed class DiagnosticLogHelperTests
     public void BuildAiDiagnosticPrompt_FormatsHardwareAndSanitizedEvents()
     {
         var specs = new SystemSpecs(
-            "Windows 11 Pro", "10.0.22631", "64-bit", "ASUS", "ROG", "1.0",
+            "Windows 11 Pro", "10.0.190.1", "64-bit", "ASUS", "ROG", "1.0",
             "Ryzen 7", "8 / 16", "32 GB", "RTX 4070",
             Array.Empty<StorageDriveSpec>(), Array.Empty<NetworkAdapterSpec>());
         var snap = new HardwareSnapshot(
@@ -76,7 +99,7 @@ public sealed class DiagnosticLogHelperTests
 
         string prompt = DiagnosticLogHelper.BuildAiDiagnosticPrompt(specs, snap, events);
 
-        Assert.Contains("OS: Windows 11 Pro (10.0.22631, 64-bit)", prompt);
+        Assert.Contains("OS: Windows 11 Pro (10.0.190.1, 64-bit)", prompt);
         Assert.Contains("CPU: Ryzen 7 | Load: 22.5% | Temp: 61C | Clock: 4100 MHz", prompt);
         Assert.Contains(@"C:\Users\<USER>\file.bin", prompt);
         Assert.Contains("[REDACTED-IP]", prompt);

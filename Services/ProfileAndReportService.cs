@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using PCMan.Interfaces;
@@ -113,10 +114,10 @@ public sealed class ProfileAndReportService : IProfileAndReportService
           <p class="muted">Generated: {{DateTime.Now:yyyy-MM-dd HH:mm:ss}}</p>
           <div class="card">
             <h2>Hardware</h2>
-            <p><b>OS:</b> {{specs.OsName}} ({{specs.OsVersion}})</p>
-            <p><b>Motherboard:</b> {{specs.MotherboardManufacturer}} {{specs.MotherboardProduct}} | BIOS: {{specs.BiosVersion}}</p>
-            <p><b>CPU:</b> {{snap.CpuName}} — {{snap.CpuLoadPercent}}% | {{snap.CpuTempCelsius}}°C | {{snap.CpuClockMhz}} MHz</p>
-            <p><b>GPU:</b> {{snap.GpuName}} — {{snap.GpuLoadPercent}}% | VRAM: {{snap.GpuVramUsedMb}}/{{snap.GpuVramTotalMb}} MB</p>
+            <p><b>OS:</b> {{WebUtility.HtmlEncode(specs.OsName)}} ({{WebUtility.HtmlEncode(specs.OsVersion)}})</p>
+            <p><b>Motherboard:</b> {{WebUtility.HtmlEncode(specs.MotherboardManufacturer)}} {{WebUtility.HtmlEncode(specs.MotherboardProduct)}} | BIOS: {{WebUtility.HtmlEncode(specs.BiosVersion)}}</p>
+            <p><b>CPU:</b> {{WebUtility.HtmlEncode(snap.CpuName)}} — {{snap.CpuLoadPercent}}% | {{snap.CpuTempCelsius}}°C | {{snap.CpuClockMhz}} MHz</p>
+            <p><b>GPU:</b> {{WebUtility.HtmlEncode(snap.GpuName)}} — {{snap.GpuLoadPercent}}% | VRAM: {{snap.GpuVramUsedMb}}/{{snap.GpuVramTotalMb}} MB</p>
             <p><b>RAM:</b> {{snap.RamUsedGb}}/{{snap.RamTotalGb}} GB ({{snap.RamLoadPercent}}%)</p>
           </div>
         </body>

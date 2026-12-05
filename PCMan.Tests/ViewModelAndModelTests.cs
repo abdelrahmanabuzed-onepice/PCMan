@@ -1,5 +1,6 @@
 using PCMan.Interfaces;
 using PCMan.Models;
+using PCMan.Services;
 using PCMan.ViewModels;
 using Xunit;
 
@@ -30,6 +31,58 @@ public sealed class ViewModelAndModelTests
         Assert.Equal(59, vm.GlobalHealthScore);
         Assert.Equal(80, opt.LastMaxCpuPercent);
         Assert.Equal(1, opt.FlushRamCalls); // Auto-RAM watchdog triggered because 16.0 - 15.0 < 1.5 GB
+        Assert.Contains("Thermal Guard triggered", vm.OptimizeStatus);
+        Assert.Contains("Auto-RAM Watchdog freed", vm.OptimizeStatus);
+    }
+
+    [Fact]
+    public async Task PerformanceViewModel_And_PerformanceService_EnforceGuardrailsAndCommands()
+    {
+        var perfStub = new StubPerformanceService();
+        var optStub = new StubOptimizationService();
+        var vm = new PerformanceViewModel(perfStub, optStub);
+
+        await vm.RefreshAllCommand.ExecuteAsync(null);
+        Assert.Single(vm.PowerPlans);
+        Assert.Single(vm.TopProcesses);
+
+        vm.CpuMaxCapPercent = 75;
+        await vm.ApplyCpuCapCommand.ExecuteAsync(null);
+        Assert.Equal(75, optStub.LastMaxCpuPercent);
+        Assert.Contains("75%", vm.StatusMessage);
+
+        await vm.EnableSilentCoolCommand.ExecuteAsync(null);
+        Assert.Equal(85, vm.CpuMaxCapPercent);
+        Assert.Equal(1, optStub.FlushRamCalls);
+
+        await vm.EndProcessCommand.ExecuteAsync(vm.TopProcesses[0]);
+        Assert.Equal(4321, perfStub.LastTerminatedPid);
+
+        // Live PerformanceService must refuse terminating self or system PID 4
+        var livePerf = new PerformanceService();
+        Assert.False(livePerf.TryTerminateProcess(Environment.ProcessId, out string selfMsg));
+        Assert.Contains("Protected process", selfMsg);
+        Assert.False(livePerf.TryTerminateProcess(4, out string sysMsg));
+        Assert.Contains("Protected process", sysMsg);
+    }
+
+    [Fact]
+    public async Task GamesViewModel_FiltersAndBoostsPowerPlanOnLaunch()
+    {
+        var gamesStub = new StubGameLibraryService();
+        var perfStub = new StubPerformanceService();
+        var vm = new GamesViewModel(gamesStub, perfStub);
+
+        await vm.ScanGamesCommand.ExecuteAsync(null);
+        Assert.Equal(2, vm.FilteredGames.Count);
+
+        vm.SearchQuery = "Cyber";
+        Assert.Single(vm.FilteredGames);
+        Assert.Equal("Cyberpunk 2077", vm.FilteredGames[0].Title);
+
+        await vm.LaunchGameCommand.ExecuteAsync(vm.FilteredGames[0]);
+        Assert.Equal("high-guid", perfStub.ActivatedPlanGuid);
+        Assert.Equal("Cyberpunk 2077", gamesStub.LastLaunched?.Title);
     }
 
     [Fact]
@@ -142,5 +195,65 @@ public sealed class ViewModelAndModelTests
         public int GetPrivacyCleanScore() => 88;
         public Task<PrivacyCleanReport> CleanAllTracesAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(new PrivacyCleanReport(3, 2, 1, false, 12.4));
+    }
+
+    private sealed class StubPerformanceService : IPerformanceService
+    {
+        public string? ActivatedPlanGuid { get; private set; }
+        public int? LastTerminatedPid { get; private set; }
+
+        public Task<IReadOnlyList<PowerPlanInfo>> GetPowerPlansAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<PowerPlanInfo>>([new PowerPlanInfo("high-guid", "High performance", false)]);
+
+        public Task<bool> SetActivePowerPlanAsync(string guid, CancellationToken cancellationToken = default)
+        {
+            ActivatedPlanGuid = guid;
+            return Task.FromResult(true);
+        }
+
+        public Task<IReadOnlyList<ProcessInfoItem>> GetTopMemoryProcessesAsync(int maxCount = 20, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<ProcessInfoItem>>([new ProcessInfoItem(4321, "chrome", 512.0)]);
+
+        public bool TryTerminateProcess(int pid, out string message)
+        {
+            LastTerminatedPid = pid;
+            message = $"Terminated PID {pid}.";
+            return true;
+        }
+
+        public bool TrySetProcessPriority(int pid, System.Diagnostics.ProcessPriorityClass priority, out string message)
+        {
+            message = "ok";
+            return true;
+        }
+
+        public bool TryTrimProcessMemory(int pid, out string message)
+        {
+            message = "ok";
+            return true;
+        }
+
+        public bool TryOpenProcessLocation(int pid, out string message)
+        {
+            message = "ok";
+            return true;
+        }
+    }
+
+    private sealed class StubGameLibraryService : IGameLibraryService
+    {
+        public GameEntry? LastLaunched { get; private set; }
+
+        public Task<IReadOnlyList<GameEntry>> ScanInstalledGamesAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<GameEntry>>([
+                new GameEntry("Cyberpunk 2077", "Steam", @"D:\Games\CP2077", "steam://rungameid/1091500"),
+                new GameEntry("Alan Wake 2", "Epic Games", @"D:\Games\AW2", @"D:\Games\AW2\AlanWake2.exe")
+            ]);
+
+        public bool LaunchGame(GameEntry game)
+        {
+            LastLaunched = game;
+            return true;
+        }
     }
 }

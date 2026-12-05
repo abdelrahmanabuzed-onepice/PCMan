@@ -74,14 +74,31 @@ public static partial class DiagnosticLogHelper
     [GeneratedRegex(@"((?:api[_-]?key|password|passwd|pwd|secret|token)\s*[:=]\s*)([^\s,;""']+)", RegexOptions.IgnoreCase)]
     private static partial Regex KeyValueSecretRegex();
 
-    [GeneratedRegex(@"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")]
+    [GeneratedRegex(@"([A-Za-z0-9+.-]+://)([^:\s/@]+):([^@\s/]+)@")]
+    private static partial Regex UrlUserInfoRegex();
+
+    [GeneratedRegex(@"(?<![A-Za-z0-9._-])\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b(?![A-Za-z0-9._-])")]
     private static partial Regex Ipv4Regex();
+
+    [GeneratedRegex(@"(?:^|[\s(\[,;])(?:v|ver|version|build|kernel|bios|driver|release)\s*[:=#-]?\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex VersionPrefixRegex();
 
     [GeneratedRegex(@"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]")]
     private static partial Regex ControlCharRegex();
 
+    private static string NormalizeProcessName(string processName)
+    {
+        string trimmed = processName.Trim();
+        return trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            ? trimmed[..^4]
+            : trimmed;
+    }
+
     public static bool IsProtectedProcess(string? processName)
-        => string.IsNullOrWhiteSpace(processName) || ProtectedProcesses.Contains(processName.Trim());
+        => string.IsNullOrWhiteSpace(processName) || ProtectedProcesses.Contains(NormalizeProcessName(processName));
+
+    public static bool IsProtectedProcess(string? processName, int pid, int currentProcessId)
+        => pid <= 4 || pid == currentProcessId || IsProtectedProcess(processName);
 
     public static bool IsSafeBloatTarget(
         string? processName,
@@ -94,23 +111,45 @@ public static partial class DiagnosticLogHelper
             return false;
         }
 
-        bool isTarget = NonWindowsBloatTargets.Contains(processName) ||
-                        (includeAiAndHeavyApps && HeavyAiAndDevTargets.Contains(processName));
+        string normalizedName = NormalizeProcessName(processName);
+        bool isTarget = NonWindowsBloatTargets.Contains(normalizedName) ||
+                        (includeAiAndHeavyApps && HeavyAiAndDevTargets.Contains(normalizedName));
         if (!isTarget)
         {
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(executablePath) && !string.IsNullOrWhiteSpace(windowsDirectory))
+        // Fail closed if the executable path cannot be verified outside Windows system directories.
+        if (string.IsNullOrWhiteSpace(executablePath))
         {
-            string system32 = Path.Combine(windowsDirectory, "System32");
-            if (executablePath.StartsWith(system32, StringComparison.OrdinalIgnoreCase))
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(windowsDirectory))
+        {
+            if (IsInsideDirectory(executablePath, Path.Combine(windowsDirectory, "System32")) ||
+                IsInsideDirectory(executablePath, Path.Combine(windowsDirectory, "SysWOW64")))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private static bool IsInsideDirectory(string candidatePath, string directoryPath)
+    {
+        try
+        {
+            string normalizedCandidate = Path.GetFullPath(candidatePath.Replace('/', Path.DirectorySeparatorChar));
+            string normalizedDir = Path.GetFullPath(directoryPath.Replace('/', Path.DirectorySeparatorChar))
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return normalizedCandidate.StartsWith(normalizedDir, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return true; // Fail closed on malformed paths.
+        }
     }
 
     public static string SanitizeLogText(string? input)
@@ -124,13 +163,25 @@ public static partial class DiagnosticLogHelper
         text = ControlCharRegex().Replace(text, string.Empty);
         text = WindowsUserPathRegex().Replace(text, "$1<USER>");
         text = LinuxUserPathRegex().Replace(text, "$1<USER>");
+        text = UrlUserInfoRegex().Replace(text, "$1[REDACTED]@");
         text = ApiKeyRegex().Replace(text, "--api-key [REDACTED]");
         text = BearerTokenRegex().Replace(text, "$1[REDACTED]");
         text = KeyValueSecretRegex().Replace(text, "$1[REDACTED]");
         text = Ipv4Regex().Replace(text, match =>
         {
             string ip = match.Value;
-            return ip is "127.0.0.1" or "0.0.0.0" ? ip : "[REDACTED-IP]";
+            if (ip is "127.0.0.1" or "0.0.0.0")
+            {
+                return ip;
+            }
+
+            string prefix = text[..match.Index];
+            if (VersionPrefixRegex().IsMatch(prefix))
+            {
+                return ip;
+            }
+
+            return "[REDACTED-IP]";
         });
 
         return text.Trim();
@@ -144,7 +195,8 @@ public static partial class DiagnosticLogHelper
     {
         var sb = new StringBuilder();
         sb.AppendLine("Analyze my Windows PC issue using the hardware & Windows Event Log below:");
-        sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"OS: {SanitizeLogText(specs.OsName)} ({SanitizeLogText(specs.OsVersion)}, {SanitizeLogText(specs.Architecture)})"));
+        string osVersionSafe = ControlCharRegex().Replace(specs.OsVersion ?? string.Empty, string.Empty).Trim();
+        sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"OS: {SanitizeLogText(specs.OsName)} ({osVersionSafe}, {SanitizeLogText(specs.Architecture)})"));
         sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"CPU: {SanitizeLogText(snap.CpuName)} | Load: {snap.CpuLoadPercent}% | Temp: {snap.CpuTempCelsius}C | Clock: {snap.CpuClockMhz} MHz"));
         sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"GPU: {SanitizeLogText(snap.GpuName)} | Load: {snap.GpuLoadPercent}% | VRAM: {snap.GpuVramUsedMb}/{snap.GpuVramTotalMb} MB"));
         sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"RAM: {snap.RamUsedGb}/{snap.RamTotalGb} GB ({snap.RamLoadPercent}%)"));

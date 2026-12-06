@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using PCMan.Interfaces;
 using PCMan.Models;
@@ -6,17 +7,75 @@ using PCMan.Models;
 namespace PCMan.Services;
 
 /// <summary>
-/// Manages Windows Registry Run keys and Startup folder autorun entries.
+/// Manages Windows Registry Run keys and Startup folder autorun entries
+/// with built-in persistence / LOLBin risk evaluation.
 /// </summary>
 public sealed class StartupService : IStartupService
 {
     private const string RunSubKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunOnceSubKey = @"Software\Microsoft\Windows\CurrentVersion\RunOnce";
+    private const string Wow64RunSubKey = @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
+
+    private static readonly Regex EncodedPowerShellRe = new(
+        @"(?i)\b(?:powershell|pwsh)(?:\.exe)?\b.*(?:-(?:e|en|enc|encodedcommand)\b|-(?:w|windowstyle)\s+hidden\b|(?:executionpolicy|-ep)\s+bypass\b|\b(?:iex|invoke-expression|downloadstring|downloadfile)\b)",
+        RegexOptions.Compiled);
+
+    private static readonly Regex LolbinExecRe = new(
+        @"(?i)(?:\b(?:mshta|certutil|bitsadmin|regsvr32|rundll32|wscript|cscript|forfiles|pcalua|installutil|odbcconf)(?:\.exe)?\b|\.hta\b)",
+        RegexOptions.Compiled);
+
+    private static readonly Regex SuspiciousStagingPathRe = new(
+        @"(?i)(?:\\Temp\\|%TEMP%|\\Users\\Public\\|\\AppData\\Local\\Temp\\|\\ProgramData\\)",
+        RegexOptions.Compiled);
+
+    private static readonly Regex RemoteUrlRe = new(
+        @"(?i)https?://(?!127\.0\.0\.1|localhost)",
+        RegexOptions.Compiled);
+
+    public static (string RiskLevel, string RiskReason) EvaluateStartupRisk(string? command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return ("Low", "Standard startup item");
+        }
+
+        if (EncodedPowerShellRe.IsMatch(command))
+        {
+            return ("High", "Encoded or hidden PowerShell execution");
+        }
+
+        if (LolbinExecRe.IsMatch(command))
+        {
+            return ("High", "Living-off-the-land binary (LOLBin) startup invocation");
+        }
+
+        if (SuspiciousStagingPathRe.IsMatch(command))
+        {
+            return ("Medium", "Launches from temporary or shared public directory");
+        }
+
+        if (RemoteUrlRe.IsMatch(command))
+        {
+            return ("Medium", "Remote HTTP/HTTPS URL embedded in startup command");
+        }
+
+        return ("Low", "Standard startup item");
+    }
+
+    private static int RiskSortRank(string riskLevel) => riskLevel switch
+    {
+        "High" => 0,
+        "Medium" => 1,
+        _ => 2,
+    };
 
     public IReadOnlyList<StartupEntryItem> GetStartupEntries()
     {
         var list = new List<StartupEntryItem>();
-        ReadRegistryRun(Registry.CurrentUser, "HKCU", list);
-        ReadRegistryRun(Registry.LocalMachine, "HKLM", list);
+        ReadRegistryRun(Registry.CurrentUser, RunSubKey, "HKCU", list);
+        ReadRegistryRun(Registry.CurrentUser, RunOnceSubKey, "HKCU RunOnce", list);
+        ReadRegistryRun(Registry.LocalMachine, RunSubKey, "HKLM", list);
+        ReadRegistryRun(Registry.LocalMachine, Wow64RunSubKey, "HKLM WOW64", list);
 
         try
         {
@@ -25,7 +84,8 @@ public sealed class StartupService : IStartupService
             {
                 foreach (string file in Directory.EnumerateFiles(startupDir))
                 {
-                    list.Add(new StartupEntryItem(Path.GetFileName(file), file, "Startup Folder", true));
+                    var (risk, reason) = EvaluateStartupRisk(file);
+                    list.Add(new StartupEntryItem(Path.GetFileName(file), file, "Startup Folder", true, risk, reason));
                 }
             }
         }
@@ -34,13 +94,21 @@ public sealed class StartupService : IStartupService
             // Ignore inaccessible Startup folder.
         }
 
-        return list.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        return list
+            .OrderBy(e => RiskSortRank(e.RiskLevel))
+            .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public bool RemoveStartupEntry(StartupEntryItem entry)
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(entry.Name))
+            {
+                return false;
+            }
+
             if (entry.Location == "HKCU")
             {
                 using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunSubKey, writable: true);
@@ -55,10 +123,16 @@ public sealed class StartupService : IStartupService
                 return true;
             }
 
-            if (entry.Location == "Startup Folder" && File.Exists(entry.Command))
+            if (entry.Location == "Startup Folder" && !string.IsNullOrWhiteSpace(entry.Command))
             {
-                File.Delete(entry.Command);
-                return true;
+                string startupDir = Path.GetFullPath(Environment.GetFolderPath(Environment.SpecialFolder.Startup))
+                    .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                string fullTarget = Path.GetFullPath(entry.Command);
+                if (fullTarget.StartsWith(startupDir, StringComparison.OrdinalIgnoreCase) && File.Exists(fullTarget))
+                {
+                    File.Delete(fullTarget);
+                    return true;
+                }
             }
         }
         catch
@@ -88,11 +162,11 @@ public sealed class StartupService : IStartupService
         }
     }
 
-    private static void ReadRegistryRun(RegistryKey root, string label, List<StartupEntryItem> list)
+    private static void ReadRegistryRun(RegistryKey root, string subKey, string label, List<StartupEntryItem> list)
     {
         try
         {
-            using RegistryKey? key = root.OpenSubKey(RunSubKey);
+            using RegistryKey? key = root.OpenSubKey(subKey);
             if (key is null)
             {
                 return;
@@ -101,7 +175,8 @@ public sealed class StartupService : IStartupService
             foreach (string name in key.GetValueNames())
             {
                 string cmd = key.GetValue(name)?.ToString() ?? string.Empty;
-                list.Add(new StartupEntryItem(name, cmd, label, true));
+                var (risk, reason) = EvaluateStartupRisk(cmd);
+                list.Add(new StartupEntryItem(name, cmd, label, true, risk, reason));
             }
         }
         catch

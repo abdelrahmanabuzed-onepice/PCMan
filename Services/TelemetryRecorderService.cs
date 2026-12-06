@@ -1,0 +1,129 @@
+using System.Globalization;
+using System.IO;
+using System.Text;
+using PCMan.Helpers;
+using PCMan.Interfaces;
+using PCMan.Models;
+
+namespace PCMan.Services;
+
+/// <summary>
+/// Thread-safe, culture-invariant CSV telemetry recorder storing logs under %LocalAppData%\PCMan\Logs.
+/// </summary>
+public sealed class TelemetryRecorderService : ITelemetryRecorderService
+{
+    private const string CsvHeader =
+        "Timestamp,CpuLoadPercent,CpuTempC,CpuClockMhz,CpuPowerW,CpuFanRpm,GpuLoadPercent,GpuTempC,GpuVramUsedMb,RamUsedGb,RamTotalGb,RamLoadPercent,HealthScore";
+
+    private readonly object _sync = new();
+    private readonly string _logsDirectory;
+
+    public bool IsRecording { get; private set; }
+    public string? CurrentFilePath { get; private set; }
+    public int RecordedSamples { get; private set; }
+    public string? LastError { get; private set; }
+    public string LogsDirectory => _logsDirectory;
+
+    public TelemetryRecorderService(string? customLogsDirectory = null)
+    {
+        _logsDirectory = string.IsNullOrWhiteSpace(customLogsDirectory)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCMan", "Logs")
+            : customLogsDirectory;
+    }
+
+    public string StartRecording()
+    {
+        lock (_sync)
+        {
+            if (IsRecording && !string.IsNullOrWhiteSpace(CurrentFilePath))
+            {
+                return CurrentFilePath;
+            }
+
+            Directory.CreateDirectory(_logsDirectory);
+            string fileName = $"telemetry_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
+            string fullPath = Path.Combine(_logsDirectory, fileName);
+            File.WriteAllText(fullPath, CsvHeader + Environment.NewLine, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            CurrentFilePath = fullPath;
+            RecordedSamples = 0;
+            LastError = null;
+            IsRecording = true;
+            return fullPath;
+        }
+    }
+
+    public void RecordSample(HardwareSnapshot snapshot, int healthScore)
+    {
+        lock (_sync)
+        {
+            if (!IsRecording || string.IsNullOrWhiteSpace(CurrentFilePath))
+            {
+                return;
+            }
+
+            try
+            {
+                string row = FormatCsvRow(DateTime.Now, snapshot, healthScore);
+                File.AppendAllText(CurrentFilePath, row + Environment.NewLine, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                RecordedSamples++;
+                LastError = null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LastError = DiagnosticLogHelper.SanitizeLogText(ex.Message);
+            }
+        }
+    }
+
+    public string StopRecording()
+    {
+        lock (_sync)
+        {
+            if (!IsRecording)
+            {
+                return "CSV Recorder was not running.";
+            }
+
+            IsRecording = false;
+            string safePath = DiagnosticLogHelper.SanitizeLogText(CurrentFilePath);
+            string summary = $"Saved {RecordedSamples} telemetry samples -> {safePath}";
+            return summary;
+        }
+    }
+
+    public static string FormatCsvRow(DateTime timestamp, HardwareSnapshot s, int healthScore)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        static double Clean(double v) => double.IsFinite(v) ? v : 0;
+
+        return string.Join(",",
+            timestamp.ToString("yyyy-MM-dd HH:mm:ss", inv),
+            Clean(s.CpuLoadPercent).ToString("0.0", inv),
+            Clean(s.CpuTempCelsius).ToString("0.0", inv),
+            Clean(s.CpuClockMhz).ToString("0", inv),
+            Clean(s.CpuPowerWatts).ToString("0.0", inv),
+            Clean(s.CpuFanRpm).ToString("0", inv),
+            Clean(s.GpuLoadPercent).ToString("0.0", inv),
+            Clean(s.GpuTempCelsius).ToString("0.0", inv),
+            Clean(s.GpuVramUsedMb).ToString("0", inv),
+            Clean(s.RamUsedGb).ToString("0.00", inv),
+            Clean(s.RamTotalGb).ToString("0.00", inv),
+            Clean(s.RamLoadPercent).ToString("0.0", inv),
+            Math.Clamp(healthScore, 0, 100).ToString(inv));
+    }
+
+    public static string SanitizeCsvCell(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return string.Empty;
+        string cleaned = DiagnosticLogHelper.SanitizeLogText(raw)
+            .Replace("\r", " ", StringComparison.Ordinal)
+            .Replace("\n", " ", StringComparison.Ordinal);
+        string trimmed = cleaned.TrimStart(' ', '\t');
+        if (cleaned.Length > 0 && (cleaned[0] == '\t' || (trimmed.Length > 0 && trimmed[0] is '=' or '+' or '-' or '@')))
+            cleaned = "'" + cleaned;
+        if (cleaned.Contains(',') || cleaned.Contains('"'))
+            return $"\"{cleaned.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+        return cleaned;
+    }
+}

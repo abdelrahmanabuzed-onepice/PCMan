@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -44,7 +46,7 @@ public static partial class DiagnosticLogHelper
     [GeneratedRegex(@"--fit-ctx\s+(\d+)|--ctx-size\s+(\d+)|-c\s+(\d+)")]
     private static partial Regex CtxRegex();
 
-    [GeneratedRegex(@"--api-key\s+(\S+)")]
+    [GeneratedRegex(@"--api-key(?:\s+|=)(\S+)")]
     private static partial Regex ApiKeyRegex();
 
     [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
@@ -62,20 +64,29 @@ public static partial class DiagnosticLogHelper
     [GeneratedRegex(@"TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex NetstatLineRegex();
 
-    [GeneratedRegex(@"([A-Za-z]:\\Users\\)([^\\\r\n\s""']+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"([A-Za-z]:[\\/]+Users[\\/]+)(?!(?:Public|Default(?:\s+User)?|All Users|<USER>|\[REDACTED-USER\])(?:[\\/]|$))([^\\/\r\n\s""']+)", RegexOptions.IgnoreCase)]
     private static partial Regex WindowsUserPathRegex();
 
-    [GeneratedRegex(@"(/home/)([^/\r\n\s""']+)")]
+    [GeneratedRegex(@"(/home/)(?!(?:<USER>|linuxbrew)(?:/|$))([^/\r\n\s""']+)")]
     private static partial Regex LinuxUserPathRegex();
 
-    [GeneratedRegex(@"(Bearer\s+)[A-Za-z0-9._\-~+/=]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?i)(\b(?:proxy-authorization|authorization|x-api-key|api-key)\s*:\s*(?:(?:bearer|basic|token)\s+)?|\b(?:bearer|token)\s+)(?!(?:bearer|basic|token)\s+\[REDACTED\b)(?!\[REDACTED\b)([^\s,;""']+)")]
     private static partial Regex BearerTokenRegex();
 
-    [GeneratedRegex(@"((?:api[_-]?key|password|passwd|pwd|secret|token)\s*[:=]\s*)([^\s,;""']+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"((?:api[_-]?key|password|passwd|pwd|secret|client_secret|x-goog-api-key|auth[_-]?token|token)\s*[:=]\s*)(?!\[REDACTED\b)([^\s,;""']+)", RegexOptions.IgnoreCase)]
     private static partial Regex KeyValueSecretRegex();
 
-    [GeneratedRegex(@"([A-Za-z0-9+.-]+://)([^:\s/@]+):([^@\s/]+)@")]
+    [GeneratedRegex(@"([A-Za-z0-9+.-]+://)([^:\s/@]+)(?::([^@\s/]*))?@")]
     private static partial Regex UrlUserInfoRegex();
+
+    [GeneratedRegex(@"\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9]{16,}|pplx-[A-Za-z0-9]{16,}|nvapi-[A-Za-z0-9_-]{16,}|csk-[A-Za-z0-9]{16,}|AQ\.[A-Za-z0-9_-]{20,}|SG\.[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16})\b")]
+    private static partial Regex TokenPrefixRegex();
+
+    [GeneratedRegex(@"\[([0-9A-Fa-f:.]{2,45})\]")]
+    private static partial Regex BracketedIpv6Regex();
+
+    [GeneratedRegex(@"(?<![A-Za-z0-9:.])((?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f:.]{0,15})(?![A-Za-z0-9:.])")]
+    private static partial Regex BareIpv6Regex();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9._-])\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b(?![A-Za-z0-9._-])")]
     private static partial Regex Ipv4Regex();
@@ -166,11 +177,22 @@ public static partial class DiagnosticLogHelper
         text = UrlUserInfoRegex().Replace(text, "$1[REDACTED]@");
         text = ApiKeyRegex().Replace(text, "--api-key [REDACTED]");
         text = BearerTokenRegex().Replace(text, "$1[REDACTED]");
+        text = TokenPrefixRegex().Replace(text, "[REDACTED]");
         text = KeyValueSecretRegex().Replace(text, "$1[REDACTED]");
+        text = BracketedIpv6Regex().Replace(text, match =>
+        {
+            if (!IPAddress.TryParse(match.Groups[1].Value, out IPAddress? addr)) return match.Value;
+            return IsLocalIpAddress(addr) ? match.Value : "[REDACTED-IP]";
+        });
+        text = BareIpv6Regex().Replace(text, match =>
+        {
+            if (!IPAddress.TryParse(match.Groups[1].Value, out IPAddress? addr)) return match.Value;
+            return IsLocalIpAddress(addr) ? match.Value : "[REDACTED-IP]";
+        });
         text = Ipv4Regex().Replace(text, match =>
         {
             string ip = match.Value;
-            if (ip is "127.0.0.1" or "0.0.0.0")
+            if (ip == "0.0.0.0" || (IPAddress.TryParse(ip, out IPAddress? parsedV4) && IsLocalIpAddress(parsedV4)))
             {
                 return ip;
             }
@@ -185,6 +207,27 @@ public static partial class DiagnosticLogHelper
         });
 
         return text.Trim();
+    }
+
+    private static bool IsLocalIpAddress(IPAddress ip)
+    {
+        if (ip.AddressFamily == AddressFamily.InterNetwork)
+        {
+            byte[] b = ip.GetAddressBytes();
+            return b[0] == 10
+                || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+                || (b[0] == 192 && b[1] == 168)
+                || b[0] == 127
+                || (b[0] == 169 && b[1] == 254);
+        }
+        if (ip.AddressFamily != AddressFamily.InterNetworkV6)
+            return false;
+        if (ip.IsIPv4MappedToIPv6)
+            return IsLocalIpAddress(ip.MapToIPv4());
+        if (IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal)
+            return true;
+        byte[] bytes = ip.GetAddressBytes();
+        return (bytes[0] & 0xFE) == 0xFC;
     }
 
     public static string BuildAiDiagnosticPrompt(

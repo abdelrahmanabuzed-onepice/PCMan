@@ -1,6 +1,6 @@
-# PCMan Cryo Pro — Release History (v1.2.0 → v2.29.0)
+# PCMan Cryo Pro — Release History (v1.2.0 → v2.30.0)
 
-## v2.x Progressive Feature Evolution — 30 Releases (`v2.0.0` → `v2.29.0`)
+## v2.x Progressive Feature Evolution — 31 Releases (`v2.0.0` → `v2.30.0`)
 
 ### Wave 1 — Live Visuals, Mini HUD & Controls (`v2.0.0` – `v2.4.0`)
 | Version | Highlight Feature | Key Additions |
@@ -55,6 +55,7 @@
 | **v2.27.0** | **Comprehensive Markdown Audit Bundle** | Exports full Hardware + Live Telemetry + System Error Logs `.md` audit report to Desktop |
 | **v2.28.0** | **Expanded Automated xUnit Test Suite** | 100+ unit tests covering Sparklines, Settings clamping, Activity Log, Themes, SemVer, and Snapshot Diff |
 | **v2.29.0** | **PCMan Cryo Pro v2 Flagship** | Clean 0-warning Release build, 100% test pass, DualRelease (`Lite` + `Standalone`) ready for GitHub |
+| **v2.30.0** | **Live CSV Telemetry Recorder** | Thread-safe, culture-invariant live CSV session recorder (`%LocalAppData%\PCMan\Logs\telemetry_*.csv`) with 1-click Start/Stop & Logs Folder opener |
 
 ---
 

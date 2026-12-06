@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -26,6 +28,7 @@ public partial class DashboardViewModel : ObservableObject
     private readonly IGameDetectorService? _gameDetectorService;
     private readonly IActivityLogService? _activityLogService;
     private readonly IUpdateService? _updateService;
+    private readonly ITelemetryRecorderService? _telemetryRecorder;
     private readonly DispatcherTimer _timer;
     private readonly List<double> _cpuLoadHistory = new(MaxSparklineSamples);
     private readonly List<double> _gpuLoadHistory = new(MaxSparklineSamples);
@@ -76,9 +79,18 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private double _fanSpeedRatio = 1.0;
     [ObservableProperty] private int _globalHealthScore = 95;
     [ObservableProperty] private string _sessionStatsSummary = "Session Stats: Collecting samples...";
+    [ObservableProperty] private bool _isRecordingTelemetry;
+    [ObservableProperty] private string _telemetryRecordButtonText = "Record CSV";
+    [ObservableProperty] private string _telemetryRecordStatus = "CSV Recorder: Idle";
     [ObservableProperty] private PointCollection _cpuLoadSparkline = new();
     [ObservableProperty] private PointCollection _gpuLoadSparkline = new();
     [ObservableProperty] private PointCollection _ramLoadSparkline = new();
+    [ObservableProperty] private string _cpuTrendDisplay = "▬ Stable";
+    [ObservableProperty] private string _cpuTrendColor = "#94A3B8";
+    [ObservableProperty] private string _gpuTrendDisplay = "▬ Stable";
+    [ObservableProperty] private string _gpuTrendColor = "#94A3B8";
+    [ObservableProperty] private string _ramTrendDisplay = "▬ Stable";
+    [ObservableProperty] private string _ramTrendColor = "#94A3B8";
     [ObservableProperty] private string _lastUpdated = "Waiting for telemetry...";
 
     public ObservableCollection<ProfilePreset> Profiles { get; } = new();
@@ -93,7 +105,8 @@ public partial class DashboardViewModel : ObservableObject
         ISettingsService? settingsService = null,
         IGameDetectorService? gameDetectorService = null,
         IActivityLogService? activityLogService = null,
-        IUpdateService? updateService = null)
+        IUpdateService? updateService = null,
+        ITelemetryRecorderService? telemetryRecorder = null)
     {
         _hardwareService = hardwareService;
         _optimizationService = optimizationService;
@@ -104,6 +117,7 @@ public partial class DashboardViewModel : ObservableObject
         _gameDetectorService = gameDetectorService;
         _activityLogService = activityLogService;
         _updateService = updateService;
+        _telemetryRecorder = telemetryRecorder;
 
         if (_settingsService is not null)
         {
@@ -241,6 +255,47 @@ public partial class DashboardViewModel : ObservableObject
         SessionStatsSummary = "Session Stats: Reset — collecting fresh samples...";
     }
 
+    [RelayCommand]
+    private void ToggleTelemetryRecording()
+    {
+        if (_telemetryRecorder is null)
+        {
+            TelemetryRecordStatus = "CSV Recorder unavailable.";
+            return;
+        }
+
+        if (_telemetryRecorder.IsRecording)
+        {
+            string summary = _telemetryRecorder.StopRecording();
+            IsRecordingTelemetry = false;
+            TelemetryRecordButtonText = "Record CSV";
+            TelemetryRecordStatus = $"CSV Saved ({_telemetryRecorder.RecordedSamples} rows)";
+            OptimizeStatus = summary;
+            LogActivity("Telemetry", summary);
+        }
+        else
+        {
+            string path = _telemetryRecorder.StartRecording();
+            IsRecordingTelemetry = true;
+            TelemetryRecordButtonText = "Stop Rec";
+            TelemetryRecordStatus = $"Recording CSV (0 rows) -> {Path.GetFileName(path)}";
+            OptimizeStatus = $"Started live CSV telemetry recording: {path}";
+            LogActivity("Telemetry", $"Started CSV recording: {Path.GetFileName(path)}");
+        }
+    }
+
+    [RelayCommand]
+    private void OpenTelemetryLogsFolder()
+    {
+        if (_telemetryRecorder is null) return;
+        try
+        {
+            Directory.CreateDirectory(_telemetryRecorder.LogsDirectory);
+            Process.Start(new ProcessStartInfo("explorer.exe", _telemetryRecorder.LogsDirectory) { UseShellExecute = true });
+        }
+        catch { }
+    }
+
     public void StartPolling()
     {
         if (!_preFlightRan)
@@ -358,12 +413,24 @@ public partial class DashboardViewModel : ObservableObject
 
             GlobalHealthScore = SystemMetricsHelper.ComputeHealthScore(snap.CpuTempCelsius, snap.RamLoadPercent);
 
+            if (_telemetryRecorder is { IsRecording: true })
+            {
+                _telemetryRecorder.RecordSample(snap, GlobalHealthScore);
+                TelemetryRecordStatus = $"Recording CSV ({_telemetryRecorder.RecordedSamples} rows)";
+            }
+
             AppendSparklineSample(_cpuLoadHistory, snap.CpuLoadPercent);
             AppendSparklineSample(_gpuLoadHistory, snap.GpuLoadPercent);
             AppendSparklineSample(_ramLoadHistory, snap.RamLoadPercent);
-            CpuLoadSparkline = ToPointCollection(_cpuLoadHistory, 220, 34);
-            GpuLoadSparkline = ToPointCollection(_gpuLoadHistory, 220, 34);
-            RamLoadSparkline = ToPointCollection(_ramLoadHistory, 220, 34);
+            var cpuSnap = SparklineHelper.SnapshotSamples(_cpuLoadHistory);
+            var gpuSnap = SparklineHelper.SnapshotSamples(_gpuLoadHistory);
+            var ramSnap = SparklineHelper.SnapshotSamples(_ramLoadHistory);
+            CpuLoadSparkline = ToPointCollection(cpuSnap, 220, 34);
+            GpuLoadSparkline = ToPointCollection(gpuSnap, 220, 34);
+            RamLoadSparkline = ToPointCollection(ramSnap, 220, 34);
+            (CpuTrendDisplay, CpuTrendColor) = SparklineHelper.ComputeTrendIndicator(cpuSnap);
+            (GpuTrendDisplay, GpuTrendColor) = SparklineHelper.ComputeTrendIndicator(gpuSnap);
+            (RamTrendDisplay, RamTrendColor) = SparklineHelper.ComputeTrendIndicator(ramSnap);
 
             if (snap.CpuTempCelsius > 0)
             {

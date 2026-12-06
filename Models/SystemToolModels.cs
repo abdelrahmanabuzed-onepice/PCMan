@@ -30,10 +30,12 @@ public sealed record BatteryHealthReport(
     string EstimatedRuntime);
 
 /// <summary>
-/// Windows startup/autorun entry.
+/// Windows startup/autorun entry with persistence risk classification.
 /// </summary>
 public sealed record StartupEntryItem(
     string Name,
     string Command,
     string Location,
-    bool IsEnabled);
+    bool IsEnabled,
+    string RiskLevel = "Low",
+    string RiskReason = "Standard startup item");

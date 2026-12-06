@@ -34,8 +34,9 @@ public partial class App : Application
     public static ISystemInspectorService SystemInspector { get; } = new SystemInspectorService();
     public static IPowerUserService PowerUser { get; } = new PowerUserService();
     public static IUpdateService UpdateChecker { get; } = new UpdateService();
+    public static ITelemetryRecorderService TelemetryRecorder { get; } = new TelemetryRecorderService();
 
-    public static DashboardViewModel DashboardVm { get; } = new(HardwareMonitor, Optimization, PreFlight, ProfilesAndReports, SystemSpecs, Settings, GameDetector, ActivityLog, UpdateChecker);
+    public static DashboardViewModel DashboardVm { get; } = new(HardwareMonitor, Optimization, PreFlight, ProfilesAndReports, SystemSpecs, Settings, GameDetector, ActivityLog, UpdateChecker, TelemetryRecorder);
     public static GamesViewModel GamesVm { get; } = new(GameLibrary, Performance);
     public static PerformanceViewModel PerformanceVm { get; } = new(Performance, Optimization);
     public static NetworkViewModel NetworkVm { get; } = new(Network);
@@ -48,6 +49,10 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         DashboardVm.StopPolling();
+        if (TelemetryRecorder.IsRecording)
+        {
+            TelemetryRecorder.StopRecording();
+        }
         HardwareMonitor.Dispose();
         base.OnExit(e);
     }

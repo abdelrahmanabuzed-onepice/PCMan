@@ -36,6 +36,43 @@ public sealed class ViewModelAndModelTests
     }
 
     [Fact]
+    public async Task DashboardViewModel_ToggleTelemetryRecording_WritesCsvRowsOnRefresh()
+    {
+        string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"pcman_vm_csv_{Guid.NewGuid():N}");
+        try
+        {
+            var hw = new StubHardwareMonitor(new HardwareSnapshot(
+                "Ryzen 5", 33.0, 58.0, 3500, 18.0, 1900,
+                "Radeon", 12.0, 49.0, 512, 2048, 256, 8.0, 0,
+                6.0, 16.0, 37.5, 45.0));
+            var recorder = new TelemetryRecorderService(tempDir);
+            var vm = new DashboardViewModel(
+                hw, new StubOptimizationService(), new StubPreFlightService(),
+                new StubProfileService(), new StubSpecsService(),
+                telemetryRecorder: recorder);
+
+            vm.ToggleTelemetryRecordingCommand.Execute(null);
+            Assert.True(vm.IsRecordingTelemetry);
+            Assert.Equal("Stop Rec", vm.TelemetryRecordButtonText);
+
+            await vm.RefreshCommand.ExecuteAsync(null);
+            await vm.RefreshCommand.ExecuteAsync(null);
+            Assert.Equal(2, recorder.RecordedSamples);
+            Assert.Contains("2 rows", vm.TelemetryRecordStatus);
+
+            vm.ToggleTelemetryRecordingCommand.Execute(null);
+            Assert.False(vm.IsRecordingTelemetry);
+            Assert.Equal("Record CSV", vm.TelemetryRecordButtonText);
+            Assert.True(System.IO.File.Exists(recorder.CurrentFilePath!));
+            Assert.Equal(3, System.IO.File.ReadAllLines(recorder.CurrentFilePath!).Length);
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(tempDir)) System.IO.Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task PerformanceViewModel_And_PerformanceService_EnforceGuardrailsAndCommands()
     {
         var perfStub = new StubPerformanceService();

@@ -87,4 +87,66 @@ public static class SparklineHelper
 
         return $"{tempPart}  •  {clockPart}  •  {ramPart}  ({samples} samples)";
     }
+
+    public static IReadOnlyList<double> SnapshotSamples(IEnumerable<double> samples, object? syncLock = null)
+    {
+        if (samples is null)
+        {
+            return Array.Empty<double>();
+        }
+
+        if (syncLock is not null)
+        {
+            lock (syncLock)
+            {
+                return samples.Select(v => double.IsFinite(v) ? v : 0.0).ToArray();
+            }
+        }
+
+        return samples.Select(v => double.IsFinite(v) ? v : 0.0).ToArray();
+    }
+
+    /// <summary>
+    /// Computes a short-horizon Predictive HUD trend badge by comparing recent trailing samples
+    /// against the immediately preceding window.
+    /// </summary>
+    public static (string Label, string HexColor) ComputeTrendIndicator(
+        IReadOnlyList<double> samples,
+        int window = 4,
+        double deadbandDelta = 2.0)
+    {
+        if (samples is null || samples.Count < 4)
+        {
+            return ("▬ Stable", "#94A3B8");
+        }
+
+        int half = Math.Min(Math.Max(2, window), samples.Count / 2);
+        double priorSum = 0;
+        double recentSum = 0;
+        int priorStart = samples.Count - (2 * half);
+        int recentStart = samples.Count - half;
+
+        for (int i = 0; i < half; i++)
+        {
+            double p = samples[priorStart + i];
+            double r = samples[recentStart + i];
+            priorSum += double.IsFinite(p) ? p : 0.0;
+            recentSum += double.IsFinite(r) ? r : 0.0;
+        }
+
+        double delta = (recentSum / half) - (priorSum / half);
+        if (delta >= deadbandDelta)
+        {
+            string txt = string.Create(CultureInfo.InvariantCulture, $"▲ +{delta:0.0}%");
+            return (txt, "#F59E0B");
+        }
+
+        if (delta <= -deadbandDelta)
+        {
+            string txt = string.Create(CultureInfo.InvariantCulture, $"▼ {delta:0.0}%");
+            return (txt, "#22C55E");
+        }
+
+        return ("▬ Stable", "#94A3B8");
+    }
 }

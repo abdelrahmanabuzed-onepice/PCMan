@@ -1,5 +1,9 @@
 # PCMan Cryo Pro (Windows & Linux)
 
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-512bd4)](https://dotnet.microsoft.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Portfolio Hub](https://img.shields.io/badge/Portfolio-PCMan-0ea5e9)](https://abdelrahmanabuzed-onepice.github.io/#pcman)
+
 **PCMan Cryo Pro** is a lightweight, dark-themed PC/Laptop **Thermal, Memory, Gaming, and Diagnostics Command Center** built with **.NET 8** (WPF-UI on Windows + Avalonia UI on Linux).
 
 ## Download Pre-Built Releases
@@ -48,3 +52,11 @@ chmod +x PCMan
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for MVVM structure, telemetry fallback layers, and safety guardrails, [RELEASES.md](RELEASES.md) for the full 20+ release feature history, and [LICENSE](LICENSE) for MIT licensing.
+
+---
+
+## Author, Portfolio & Bilingual Summary (نبذة عربية)
+
+Built and maintained by **Abdelrahman Abouzed** — [GitHub `@abdelrahmanabuzed-onepice`](https://github.com/abdelrahmanabuzed-onepice) • [PCMan Portfolio Hub](https://abdelrahmanabuzed-onepice.github.io/#pcman) • [PCMan Linux Edition](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux) • [Windows Forensics Toolkit](https://github.com/abdelrahmanabuzed-onepice/windows-forensics-toolkit).
+
+**بالعربية:** تطبيق **PCMan Cryo Pro** لمراقبة حرارة المعالج وكارت الشاشة والرامات وإدارة الطاقة والتبريد وفحص الأمان وبرامج بدء التشغيل على نظامي **Windows (.NET 8 WPF-UI)** و**Linux (Avalonia UI)** بدون أدوات تجسس مع تصدير تقارير آمن.

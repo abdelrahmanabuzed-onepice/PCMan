@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -93,10 +94,16 @@ public sealed class ProfileAndReportService : IProfileAndReportService
         return "Power plan backup imported.";
     }
 
-    public async Task<string> ExportDarkHtmlReportAsync(SystemSpecs specs, HardwareSnapshot snap, int healthScore, CancellationToken cancellationToken = default)
+    public static string BuildDarkHtmlReport(SystemSpecs specs, HardwareSnapshot snap, int healthScore)
     {
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"PCMan_Report_{DateTime.Now:yyyyMMdd_HHmmss}.html");
-        string html = $$"""
+        string osName = WebUtility.HtmlEncode(DiagnosticLogHelper.SanitizeLogText(specs.OsName));
+        string osVer = WebUtility.HtmlEncode(DiagnosticLogHelper.SanitizeLogText(specs.OsVersion));
+        string mbMfg = WebUtility.HtmlEncode(DiagnosticLogHelper.SanitizeLogText(specs.MotherboardManufacturer));
+        string mbProd = WebUtility.HtmlEncode(DiagnosticLogHelper.SanitizeLogText(specs.MotherboardProduct));
+        string biosVer = WebUtility.HtmlEncode(DiagnosticLogHelper.SanitizeLogText(specs.BiosVersion));
+        string cpuName = WebUtility.HtmlEncode(DiagnosticLogHelper.SanitizeLogText(snap.CpuName));
+        string gpuName = WebUtility.HtmlEncode(DiagnosticLogHelper.SanitizeLogText(snap.GpuName));
+        return $$"""
         <!DOCTYPE html>
         <html lang="en">
         <head>
@@ -114,15 +121,27 @@ public sealed class ProfileAndReportService : IProfileAndReportService
           <p class="muted">Generated: {{DateTime.Now:yyyy-MM-dd HH:mm:ss}}</p>
           <div class="card">
             <h2>Hardware</h2>
-            <p><b>OS:</b> {{WebUtility.HtmlEncode(specs.OsName)}} ({{WebUtility.HtmlEncode(specs.OsVersion)}})</p>
-            <p><b>Motherboard:</b> {{WebUtility.HtmlEncode(specs.MotherboardManufacturer)}} {{WebUtility.HtmlEncode(specs.MotherboardProduct)}} | BIOS: {{WebUtility.HtmlEncode(specs.BiosVersion)}}</p>
-            <p><b>CPU:</b> {{WebUtility.HtmlEncode(snap.CpuName)}} — {{snap.CpuLoadPercent}}% | {{snap.CpuTempCelsius}}°C | {{snap.CpuClockMhz}} MHz</p>
-            <p><b>GPU:</b> {{WebUtility.HtmlEncode(snap.GpuName)}} — {{snap.GpuLoadPercent}}% | VRAM: {{snap.GpuVramUsedMb}}/{{snap.GpuVramTotalMb}} MB</p>
+            <p><b>OS:</b> {{osName}} ({{osVer}})</p>
+            <p><b>Motherboard:</b> {{mbMfg}} {{mbProd}} | BIOS: {{biosVer}}</p>
+            <p><b>CPU:</b> {{cpuName}} — {{snap.CpuLoadPercent}}% | {{snap.CpuTempCelsius}}°C | {{snap.CpuClockMhz}} MHz</p>
+            <p><b>GPU:</b> {{gpuName}} — {{snap.GpuLoadPercent}}% | VRAM: {{snap.GpuVramUsedMb}}/{{snap.GpuVramTotalMb}} MB</p>
             <p><b>RAM:</b> {{snap.RamUsedGb}}/{{snap.RamTotalGb}} GB ({{snap.RamLoadPercent}}%)</p>
           </div>
         </body>
         </html>
         """;
+    }
+
+    public static string BuildSanitizedJsonInventory(SystemSpecs specs, HardwareSnapshot snap)
+    {
+        string raw = JsonSerializer.Serialize(new { GeneratedAt = DateTime.Now, Specs = specs, LiveSnapshot = snap }, new JsonSerializerOptions { WriteIndented = true });
+        return DiagnosticLogHelper.SanitizeLogText(raw);
+    }
+
+    public async Task<string> ExportDarkHtmlReportAsync(SystemSpecs specs, HardwareSnapshot snap, int healthScore, CancellationToken cancellationToken = default)
+    {
+        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"PCMan_Report_{DateTime.Now:yyyyMMdd_HHmmss}.html");
+        string html = BuildDarkHtmlReport(specs, snap, healthScore);
 
         await File.WriteAllTextAsync(path, html, Encoding.UTF8, cancellationToken);
         Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
@@ -132,7 +151,7 @@ public sealed class ProfileAndReportService : IProfileAndReportService
     public async Task<string> ExportJsonInventoryAsync(SystemSpecs specs, HardwareSnapshot snap, CancellationToken cancellationToken = default)
     {
         string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"PCMan_Inventory_{DateTime.Now:yyyyMMdd_HHmmss}.json");
-        string json = JsonSerializer.Serialize(new { GeneratedAt = DateTime.Now, Specs = specs, LiveSnapshot = snap }, new JsonSerializerOptions { WriteIndented = true });
+        string json = BuildSanitizedJsonInventory(specs, snap);
         await File.WriteAllTextAsync(path, json, Encoding.UTF8, cancellationToken);
         return path;
     }

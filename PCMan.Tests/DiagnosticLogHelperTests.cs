@@ -203,4 +203,78 @@ public sealed class DiagnosticLogHelperTests
         Assert.Equal(15420, DiagnosticLogHelper.FindListeningPidForPort(netstat, 8080));
         Assert.Null(DiagnosticLogHelper.FindListeningPidForPort(netstat, 9999));
     }
+
+    [Fact]
+    public void SanitizeLogText_RedactsModernTokenPrefixesAndSingleTokenUrls()
+    {
+        string raw =
+            $"groq=gsk_{new string('a', 20)} ant=sk-ant-{new string('b', 20)} " +
+            $"git=https://ghp_{new string('c', 20)}@203.0.113.44/org/repo aq=AQ.{new string('d', 22)}";
+        string sanitized = DiagnosticLogHelper.SanitizeLogText(raw);
+
+        Assert.DoesNotContain("gsk_", sanitized);
+        Assert.DoesNotContain("sk-ant-", sanitized);
+        Assert.DoesNotContain("ghp_", sanitized);
+        Assert.DoesNotContain("AQ.", sanitized);
+        Assert.DoesNotContain("203.0.113.44", sanitized);
+        Assert.Contains("[REDACTED]", sanitized);
+        Assert.Contains("[REDACTED-IP]", sanitized);
+    }
+
+    [Fact]
+    public void SanitizeLogText_And_CsvCell_HandleIpv6PublicPathsApiKeyEqualsAndFormulas()
+    {
+        Assert.Equal("eqSecret123", DiagnosticLogHelper.ExtractApiKeyFromCommandLine("llama-server --api-key=eqSecret123 --port 8080"));
+
+        string raw =
+            "llama --api-key=eqSecret123 time=10:12:45 peer=[2001:db8::1]:443 mapped=::ffff:203.0.113.9 " +
+            "lo=::1 fe=fe80::1 mlo=::ffff:127.0.0.1 " +
+            "pat=github_pat_1234567890abcdef1234 slack=xoxb-1234567890-abcdef " +
+            @"u=C:\Users\abdelrahman\secret.txt pub=C:\Users\Public\Temp\helper.exe def=C:\Users\Default\cfg.ini";
+        string cleaned = DiagnosticLogHelper.SanitizeLogText(raw);
+
+        Assert.DoesNotContain("eqSecret123", cleaned);
+        Assert.Contains("--api-key [REDACTED]", cleaned);
+        Assert.Contains("10:12:45", cleaned);
+        Assert.DoesNotContain("2001:db8::1", cleaned);
+        Assert.DoesNotContain("203.0.113.9", cleaned);
+        Assert.Contains("::1", cleaned);
+        Assert.Contains("fe80::1", cleaned);
+        Assert.Contains("::ffff:127.0.0.1", cleaned);
+        Assert.DoesNotContain("github_pat_1234567890abcdef1234", cleaned);
+        Assert.DoesNotContain("xoxb-1234567890-abcdef", cleaned);
+        Assert.Contains(@"C:\Users\<USER>\secret.txt", cleaned);
+        Assert.Contains(@"C:\Users\Public\Temp\helper.exe", cleaned);
+        Assert.Contains(@"C:\Users\Default\cfg.ini", cleaned);
+        Assert.Equal(cleaned, DiagnosticLogHelper.SanitizeLogText(cleaned));
+
+        string csv = PCMan.Services.TelemetryRecorderService.SanitizeCsvCell("=CMD https://token@203.0.113.9");
+        Assert.StartsWith("'", csv);
+        Assert.DoesNotContain("203.0.113.9", csv);
+        Assert.Contains("[REDACTED-IP]", csv);
+    }
+
+    [Fact]
+    public void SanitizeLogText_MasksForwardSlashPathsProxyAuthLanVsPublicIpsIdempotently()
+    {
+        string raw =
+            "Proxy-Authorization: Basic secret12345 client_secret=mysec99 C:/Users/abdelrahman/logs C:/Users/Public/ok " +
+            "Basic guide lan=192.168.1.50 gw=10.0.0.1 wan=203.0.113.77 /home/<USER>/ok Token tok_998877";
+        string once = DiagnosticLogHelper.SanitizeLogText(raw);
+        string twice = DiagnosticLogHelper.SanitizeLogText(once);
+
+        Assert.Equal(once, twice);
+        Assert.DoesNotContain("abdelrahman", once);
+        Assert.DoesNotContain("secret12345", once);
+        Assert.DoesNotContain("mysec99", once);
+        Assert.DoesNotContain("tok_998877", once);
+        Assert.DoesNotContain("203.0.113.77", once);
+        Assert.Contains("C:/Users/<USER>/logs", once);
+        Assert.Contains("C:/Users/Public/ok", once);
+        Assert.Contains("Proxy-Authorization: Basic [REDACTED]", once);
+        Assert.Contains("Basic guide", once);
+        Assert.Contains("192.168.1.50", once);
+        Assert.Contains("10.0.0.1", once);
+        Assert.Contains("[REDACTED-IP]", once);
+    }
 }

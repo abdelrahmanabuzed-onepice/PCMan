@@ -36,16 +36,16 @@
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Text="CPU " />
-                <TextBlock Margin="0,0,8,0" FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" Text="{Binding CpuLoadPercent, StringFormat={}{0:0}%}" />
+                <TextBlock Margin="0,0,8,0" FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" Typography.NumeralAlignment="Tabular" Text="{Binding CpuLoadPercent, StringFormat={}{0:0}%}" />
 
                 <TextBlock FontSize="11" FontWeight="Bold" Foreground="#F59E0B" Text="TEMP " />
-                <TextBlock Margin="0,0,8,0" FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" Text="{Binding CpuTempDisplay}" />
+                <TextBlock Margin="0,0,8,0" FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" Typography.NumeralAlignment="Tabular" Text="{Binding CpuTempDisplay}" />
 
                 <TextBlock FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Text="GPU " />
-                <TextBlock Margin="0,0,8,0" FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" Text="{Binding GpuLoadPercent, StringFormat={}{0:0}%}" />
+                <TextBlock Margin="0,0,8,0" FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" Typography.NumeralAlignment="Tabular" Text="{Binding GpuLoadPercent, StringFormat={}{0:0}%}" />
 
                 <TextBlock FontSize="11" FontWeight="Bold" Foreground="#A78BFA" Text="RAM " />
-                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" Text="{Binding RamLoadPercent, StringFormat={}{0:0}%}" />
+                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" Typography.NumeralAlignment="Tabular" Text="{Binding RamLoadPercent, StringFormat={}{0:0}%}" />
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">

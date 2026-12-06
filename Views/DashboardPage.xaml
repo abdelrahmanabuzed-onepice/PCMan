@@ -208,9 +208,12 @@
                     BorderThickness="1"
                     CornerRadius="12">
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="PROCESSOR (CPU)" />
+                        <Grid>
+                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="PROCESSOR (CPU)" />
+                            <TextBlock HorizontalAlignment="Right" FontSize="11" FontWeight="SemiBold" Foreground="{Binding CpuTrendColor}" Typography.NumeralAlignment="Tabular" Text="{Binding CpuTrendDisplay}" />
+                        </Grid>
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="{Binding CpuName}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding CpuLoadPercent, StringFormat={}{0:0.0}%}" />
+                        <TextBlock FontSize="32" FontWeight="Bold" Typography.NumeralAlignment="Tabular" Text="{Binding CpuLoadPercent, StringFormat={}{0:0.0}%}" />
                         <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding CpuLoadPercent}" />
                         <Border Height="38" Margin="0,0,0,12" Padding="4,2" Background="#080C15" CornerRadius="6">
                             <Polyline Points="{Binding CpuLoadSparkline}" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="1.8" />
@@ -218,19 +221,19 @@
                         <UniformGrid Columns="2">
                             <StackPanel Margin="0,0,0,8">
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="TEMP" />
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding CpuTempDisplay}" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding CpuTempDisplay}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,8">
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="FAN" />
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding CpuFanDisplay}" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding CpuFanDisplay}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="CLOCK" />
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding CpuClockDisplay}" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding CpuClockDisplay}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="POWER" />
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding CpuPowerDisplay}" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding CpuPowerDisplay}" />
                             </StackPanel>
                         </UniformGrid>
                     </StackPanel>
@@ -245,9 +248,12 @@
                     BorderThickness="1"
                     CornerRadius="12">
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="GRAPHICS (GPU)" />
+                        <Grid>
+                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="GRAPHICS (GPU)" />
+                            <TextBlock HorizontalAlignment="Right" FontSize="11" FontWeight="SemiBold" Foreground="{Binding GpuTrendColor}" Typography.NumeralAlignment="Tabular" Text="{Binding GpuTrendDisplay}" />
+                        </Grid>
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="{Binding GpuName}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding GpuLoadPercent, StringFormat={}{0:0.0}%}" />
+                        <TextBlock FontSize="32" FontWeight="Bold" Typography.NumeralAlignment="Tabular" Text="{Binding GpuLoadPercent, StringFormat={}{0:0.0}%}" />
                         <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding GpuLoadPercent}" />
                         <Border Height="38" Margin="0,0,0,12" Padding="4,2" Background="#080C15" CornerRadius="6">
                             <Polyline Points="{Binding GpuLoadSparkline}" Stroke="#38BDF8" StrokeThickness="1.8" />
@@ -255,19 +261,19 @@
                         <UniformGrid Columns="2">
                             <StackPanel Margin="0,0,0,8">
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="TEMP" />
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding GpuTempDisplay}" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding GpuTempDisplay}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,8">
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="FAN" />
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding GpuFanDisplay}" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding GpuFanDisplay}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="DEDICATED VRAM" />
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding GpuVramDisplay}" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding GpuVramDisplay}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="SHARED GPU RAM" />
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding GpuSharedDisplay}" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding GpuSharedDisplay}" />
                             </StackPanel>
                         </UniformGrid>
                     </StackPanel>
@@ -282,16 +288,19 @@
                     BorderThickness="1"
                     CornerRadius="12">
                     <StackPanel>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="MEMORY (RAM)" />
+                        <Grid>
+                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Text="MEMORY (RAM)" />
+                            <TextBlock HorizontalAlignment="Right" FontSize="11" FontWeight="SemiBold" Foreground="{Binding RamTrendColor}" Typography.NumeralAlignment="Tabular" Text="{Binding RamTrendDisplay}" />
+                        </Grid>
                         <TextBlock Margin="0,4,0,12" FontSize="14" FontWeight="SemiBold" Text="System Memory" />
-                        <TextBlock FontSize="32" FontWeight="Bold" Text="{Binding RamLoadPercent, StringFormat={}{0:0.0}%}" />
+                        <TextBlock FontSize="32" FontWeight="Bold" Typography.NumeralAlignment="Tabular" Text="{Binding RamLoadPercent, StringFormat={}{0:0.0}%}" />
                         <ProgressBar Height="6" Margin="0,8,0,8" Maximum="100" Value="{Binding RamLoadPercent}" />
                         <Border Height="38" Margin="0,0,0,12" Padding="4,2" Background="#080C15" CornerRadius="6">
                             <Polyline Points="{Binding RamLoadSparkline}" Stroke="#A78BFA" StrokeThickness="1.8" />
                         </Border>
                         <StackPanel>
                             <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="IN USE / TOTAL" />
-                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding RamUsageDisplay}" />
+                            <TextBlock FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding RamUsageDisplay}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -310,16 +319,33 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontSize="12"
-                        Foreground="{StaticResource AppTextSecondaryBrush}"
-                        Text="{Binding SessionStatsSummary}" />
-                    <ui:Button
-                        Grid.Column="1"
-                        Appearance="Secondary"
-                        Command="{Binding ResetSessionStatsCommand}"
-                        Content="Reset Session" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{StaticResource AppTextSecondaryBrush}"
+                            Text="{Binding SessionStatsSummary}" />
+                        <TextBlock
+                            Margin="0,3,0,0"
+                            FontSize="11"
+                            Foreground="{DynamicResource AppAccentBrush}"
+                            Text="{Binding TelemetryRecordStatus}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:Button
+                            Margin="0,0,8,0"
+                            Appearance="Secondary"
+                            Command="{Binding ToggleTelemetryRecordingCommand}"
+                            Content="{Binding TelemetryRecordButtonText}" />
+                        <ui:Button
+                            Margin="0,0,8,0"
+                            Appearance="Secondary"
+                            Command="{Binding OpenTelemetryLogsFolderCommand}"
+                            Content="Logs" />
+                        <ui:Button
+                            Appearance="Secondary"
+                            Command="{Binding ResetSessionStatsCommand}"
+                            Content="Reset Session" />
+                    </StackPanel>
                 </Grid>
             </Border>
 

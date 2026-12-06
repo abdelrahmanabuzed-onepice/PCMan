@@ -25,7 +25,15 @@ public sealed class StartupService : IStartupService
         RegexOptions.Compiled);
 
     private static readonly Regex SuspiciousStagingPathRe = new(
-        @"(?i)(?:\\Temp\\|%TEMP%|\\Users\\Public\\|\\AppData\\Local\\Temp\\|\\ProgramData\\)",
+        @"(?i)(?:[\\/]Temp[\\/]|%TEMP%|[\\/]Users[\\/]Public[\\/]|[\\/]AppData[\\/]Local[\\/]Temp[\\/]|[\\/]ProgramData[\\/])",
+        RegexOptions.Compiled);
+
+    private static readonly Regex CredentialDumpRe = new(
+        @"(?i)(?:\bprocdump(?:64)?(?:\.exe)?\b[^\r\n]*\blsass\b|\brundll32(?:\.exe)?\b[^\r\n]*\bcomsvcs\.dll\b[^\r\n]*\bminidump\b|\bsekurlsa::|\bmimikatz\b|\breg(?:\.exe)?\s+save\s+hklm[\\/](?:sam|system|security)\b)",
+        RegexOptions.Compiled);
+
+    private static readonly Regex DefenderOrShadowTamperRe = new(
+        @"(?i)(?:\bSet-MpPreference\s+[^\r\n]*-Disable(?:Realtime|Behavior|IOAV)Monitoring\b|\bAdd-MpPreference\s+[^\r\n]*-Exclusion(?:Path|Process)\b|\bvssadmin(?:\.exe)?\s+delete\s+shadows\b|\bwbadmin(?:\.exe)?\s+delete\s+catalog\b|\bbcdedit(?:\.exe)?\s+[^\r\n]*\brecoveryenabled\s+no\b)",
         RegexOptions.Compiled);
 
     private static readonly Regex RemoteUrlRe = new(
@@ -42,6 +50,16 @@ public sealed class StartupService : IStartupService
         if (EncodedPowerShellRe.IsMatch(command))
         {
             return ("High", "Encoded or hidden PowerShell execution");
+        }
+
+        if (CredentialDumpRe.IsMatch(command))
+        {
+            return ("High", "Credential dumping or sensitive registry hive extraction attempt");
+        }
+
+        if (DefenderOrShadowTamperRe.IsMatch(command))
+        {
+            return ("High", "Security defense or shadow-copy tampering attempt");
         }
 
         if (LolbinExecRe.IsMatch(command))

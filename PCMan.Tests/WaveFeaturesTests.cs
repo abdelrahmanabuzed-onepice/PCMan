@@ -353,6 +353,32 @@ public sealed class WaveFeaturesTests
     }
 
     [Fact]
+    public void StartupService_EvaluateStartupRisk_DetectsCredentialDumpDefenseTamperAndForwardSlashStaging()
+    {
+        var (lsassRisk, lsassReason) = StartupService.EvaluateStartupRisk(
+            "rundll32.exe comsvcs.dll, MiniDump 644 C:/Temp/lsass.dmp full");
+        Assert.Equal("High", lsassRisk);
+        Assert.Contains("Credential", lsassReason);
+
+        var (samRisk, _) = StartupService.EvaluateStartupRisk(@"reg.exe save hklm\sam C:\Temp\sam.hiv");
+        Assert.Equal("High", samRisk);
+
+        var (defRisk, defReason) = StartupService.EvaluateStartupRisk(
+            "powershell.exe -NoP -Command Set-MpPreference -DisableRealtimeMonitoring $true");
+        Assert.Equal("High", defRisk);
+        Assert.Contains("Security defense", defReason);
+
+        var (vssRisk, _) = StartupService.EvaluateStartupRisk("vssadmin.exe delete shadows /all /quiet");
+        Assert.Equal("High", vssRisk);
+
+        var (fwdPublicRisk, _) = StartupService.EvaluateStartupRisk("C:/Users/Public/helper/agent.exe");
+        Assert.Equal("Medium", fwdPublicRisk);
+
+        var (fwdTempRisk, _) = StartupService.EvaluateStartupRisk("D:/app/Temp/worker.exe");
+        Assert.Equal("Medium", fwdTempRisk);
+    }
+
+    [Fact]
     public void SecurityAudit10Checks_AndSanitizedHtmlJsonReports_ProtectPrivacyAndCredentials()
     {
         var full10 = SecurityAuditService.BuildReportFromSignals(

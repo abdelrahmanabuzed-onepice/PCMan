@@ -277,4 +277,32 @@ public sealed class DiagnosticLogHelperTests
         Assert.Contains("10.0.0.1", once);
         Assert.Contains("[REDACTED-IP]", once);
     }
+
+    [Fact]
+    public void SanitizeLogText_PreservesProseWhileMaskingQuotedJsonSecretsAndProviderTokens()
+    {
+        var input =
+            "Token bucket ok; Basic docs ready; " +
+            "--password=\"qSec!\" {\"client_secret\": \"sec_12345\", \"Proxy-Authorization\": \"Basic dXNlcjpwYXNz\"} " +
+            "x-goog-api-key: raw_goog_secret_1 Authorization: raw_header_token_2 " +
+            "ci=ghs_serviceToken1234 pat=github_pat_1234567890abcd hf=hf_abcdef123456";
+
+        var once = DiagnosticLogHelper.SanitizeLogText(input);
+        var twice = DiagnosticLogHelper.SanitizeLogText(once);
+
+        Assert.Equal(once, twice);
+        Assert.Contains("Token bucket ok", once);
+        Assert.Contains("Basic docs ready", once);
+        Assert.Contains("--password=\"[REDACTED]\"", once);
+        Assert.Contains("\"client_secret\": \"[REDACTED]\"", once);
+        Assert.Contains("\"Proxy-Authorization\": \"Basic [REDACTED]\"", once);
+        Assert.DoesNotContain("qSec!", once);
+        Assert.DoesNotContain("sec_12345", once);
+        Assert.DoesNotContain("dXNlcjpwYXNz", once);
+        Assert.DoesNotContain("raw_goog_secret_1", once);
+        Assert.DoesNotContain("raw_header_token_2", once);
+        Assert.DoesNotContain("ghs_serviceToken1234", once);
+        Assert.DoesNotContain("github_pat_1234567890abcd", once);
+        Assert.DoesNotContain("hf_abcdef123456", once);
+    }
 }

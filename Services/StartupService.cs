@@ -29,11 +29,19 @@ public sealed class StartupService : IStartupService
         RegexOptions.Compiled);
 
     private static readonly Regex CredentialDumpRe = new(
-        @"(?i)(?:\bprocdump(?:64)?(?:\.exe)?\b[^\r\n]*\blsass\b|\brundll32(?:\.exe)?\b[^\r\n]*\bcomsvcs\.dll\b[^\r\n]*\bminidump\b|\bsekurlsa::|\bmimikatz\b|\breg(?:\.exe)?\s+save\s+hklm[\\/](?:sam|system|security)\b)",
+        @"(?i)(?:\bprocdump(?:64)?(?:\.exe)?\b[^\r\n]*\blsass\b|\brundll32(?:\.exe)?\b[^\r\n]*\bcomsvcs\.dll\b[^\r\n]*(?:\bminidump\b|#24)|\bsekurlsa::|\bmimikatz\b|\bpypykatz\b|\bnanodump\b|\breg(?:\.exe)?\s+save\s+hklm[\\/](?:sam|system|security)\b|\bntdsutil(?:\.exe)?\b[^\r\n]*\bifm\b|\bvssadmin(?:\.exe)?\s+create\s+shadow\b)",
         RegexOptions.Compiled);
 
     private static readonly Regex DefenderOrShadowTamperRe = new(
-        @"(?i)(?:\bSet-MpPreference\s+[^\r\n]*-Disable(?:Realtime|Behavior|IOAV)Monitoring\b|\bAdd-MpPreference\s+[^\r\n]*-Exclusion(?:Path|Process)\b|\bvssadmin(?:\.exe)?\s+delete\s+shadows\b|\bwbadmin(?:\.exe)?\s+delete\s+catalog\b|\bbcdedit(?:\.exe)?\s+[^\r\n]*\brecoveryenabled\s+no\b)",
+        @"(?i)(?:\bSet-MpPreference\s+[^\r\n]*-Disable(?:Realtime|Behavior|IOAV)Monitoring\b|\bAdd-MpPreference\s+[^\r\n]*-Exclusion(?:Path|Process)\b|\bvssadmin(?:\.exe)?\s+delete\s+shadows\b|\bwbadmin(?:\.exe)?\s+delete\s+catalog\b|\bbcdedit(?:\.exe)?\s+[^\r\n]*\brecoveryenabled\s+no\b|\bwevtutil(?:\.exe)?\s+(?:cl|clear-log)\b|\bClear-EventLog\b|\bnetsh(?:\.exe)?\s+advfirewall\s+set\s+[^\r\n]*\bstate\s+off\b)",
+        RegexOptions.Compiled);
+
+    private static readonly Regex WmiPersistenceRe = new(
+        @"(?i)\b(?:__EventFilter|CommandLineEventConsumer|ActiveScriptEventConsumer|__FilterToConsumerBinding)\b",
+        RegexOptions.Compiled);
+
+    private static readonly Regex AmsiOrPhishingSchemeRe = new(
+        @"(?i)(?:\b(?:amsiInitFailed|AmsiUtils|Set-ExecutionPolicy\s+Unrestricted)\b|(?:search-ms|ms-appinstaller|ms-msdt):)",
         RegexOptions.Compiled);
 
     private static readonly Regex RemoteUrlRe = new(
@@ -60,6 +68,16 @@ public sealed class StartupService : IStartupService
         if (DefenderOrShadowTamperRe.IsMatch(command))
         {
             return ("High", "Security defense or shadow-copy tampering attempt");
+        }
+
+        if (WmiPersistenceRe.IsMatch(command))
+        {
+            return ("High", "WMI event subscription persistence pattern");
+        }
+
+        if (AmsiOrPhishingSchemeRe.IsMatch(command))
+        {
+            return ("High", "Defense bypass or high-risk script/URI execution");
         }
 
         if (LolbinExecRe.IsMatch(command))

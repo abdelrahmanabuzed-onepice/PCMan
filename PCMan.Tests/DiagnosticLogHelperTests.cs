@@ -305,4 +305,29 @@ public sealed class DiagnosticLogHelperTests
         Assert.DoesNotContain("github_pat_1234567890abcd", once);
         Assert.DoesNotContain("hf_abcdef123456", once);
     }
+
+    [Fact]
+    public void SanitizeLogText_PreservesUnspecifiedIpv6MasksSecretKeyLowerBoundsAndUserDelimiters()
+    {
+        string raw =
+            "bind=0.0.0.0 bind6=:: listen=[::]:8443 peer=198.51.100.77 " +
+            "secret_key=top_skey_value sk-live-AbCdEf123456 AQ.AbCdEf123456 SG.AbCdEf123456 " +
+            @"win=C:\Users\abdelrahman;next=ok nix=/home/abdelrahman/bin";
+        string once = DiagnosticLogHelper.SanitizeLogText(raw);
+        string twice = DiagnosticLogHelper.SanitizeLogText(once);
+
+        Assert.Equal(once, twice);
+        Assert.Contains("bind=0.0.0.0", once);
+        Assert.Contains("bind6=::", once);
+        Assert.Contains("listen=[::]:8443", once);
+        Assert.DoesNotContain("198.51.100.77", once);
+        Assert.Contains("[REDACTED-IP]", once);
+        Assert.DoesNotContain("top_skey_value", once);
+        Assert.DoesNotContain("sk-live-AbCdEf123456", once);
+        Assert.DoesNotContain("AQ.AbCdEf123456", once);
+        Assert.DoesNotContain("SG.AbCdEf123456", once);
+        Assert.Contains(@"C:\Users\<USER>;next=ok", once);
+        Assert.Contains("/home/<USER>/bin", once);
+        Assert.DoesNotContain("abdelrahman", once);
+    }
 }

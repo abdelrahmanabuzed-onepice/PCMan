@@ -64,22 +64,22 @@ public static partial class DiagnosticLogHelper
     [GeneratedRegex(@"TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex NetstatLineRegex();
 
-    [GeneratedRegex(@"([A-Za-z]:[\\/]+Users[\\/]+)(?!(?:Public|Default(?:\s+User)?|All Users|<USER>|\[REDACTED-USER\])(?:[\\/]|$))([^\\/\r\n\s""']+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"([A-Za-z]:[\\/]+Users[\\/]+)(?!(?:Public|Default(?:\s+User)?|All Users|<USER>|\[REDACTED-USER\])(?:[\\/]|$))([^\\/:*?""<>|\r\n\s';]+)", RegexOptions.IgnoreCase)]
     private static partial Regex WindowsUserPathRegex();
 
-    [GeneratedRegex(@"(/home/)(?!(?:<USER>|linuxbrew)(?:/|$))([^/\r\n\s""']+)")]
+    [GeneratedRegex(@"(/home/)(?!(?:<USER>|linuxbrew|\[REDACTED-USER\])(?:/|$))([^/\r\n\s""';<>]+)")]
     private static partial Regex LinuxUserPathRegex();
 
     [GeneratedRegex(@"(?i)(\b(?:proxy-authorization|authorization|x-goog-api-key|x-api-key|api-key)[""']?\s*:\s*[""']?(?:(?:bearer|basic|token)\s+)?|\bbearer\s+|\b(?:basic|token)\s+(?=(?-i:[A-Za-z0-9._\-~+/=]*(?:[\d_\-~+/=]|[a-z][A-Z]|[A-Z]{2,}[a-z0-9])|[A-Za-z0-9]{12,})))(?!(?:bearer|basic|token)\s+\[REDACTED\b)(?!\[REDACTED\b)([^\s,;""']+)")]
     private static partial Regex BearerTokenRegex();
 
-    [GeneratedRegex(@"(?i)((?:--|\b)(?:api[_-]?key|password|passwd|pwd|client[_-]?secret|secret|x-goog-api-key|auth[_-]?token|access[_-]?token|refresh[_-]?token|token)[""']?\s*[:=]\s*[""']?)(?!\[REDACTED\b)([^\s,;""']+)")]
+    [GeneratedRegex(@"(?i)((?:--|\b)(?:api[_-]?key|password|passwd|pwd|client[_-]?secret|secret[_-]?key|secret|x-goog-api-key|auth[_-]?token|access[_-]?token|refresh[_-]?token|token)[""']?\s*[:=]\s*[""']?)(?!\[REDACTED\b)([^\s,;""']+)")]
     private static partial Regex KeyValueSecretRegex();
 
     [GeneratedRegex(@"([A-Za-z0-9+.-]+://)([^:\s/@]+)(?::([^@\s/]*))?@")]
     private static partial Regex UrlUserInfoRegex();
 
-    [GeneratedRegex(@"\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9_-]{12,}|pplx-[A-Za-z0-9_-]{12,}|nvapi-[A-Za-z0-9_-]{12,}|csk-[A-Za-z0-9_-]{12,}|AQ\.[A-Za-z0-9_-]{20,}|SG\.[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9_-]{12,}|github_pat_[A-Za-z0-9_]{12,}|gh[pousr]_[A-Za-z0-9_-]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16})\b")]
+    [GeneratedRegex(@"\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}|gsk_[A-Za-z0-9_-]{12,}|pplx-[A-Za-z0-9_-]{12,}|nvapi-[A-Za-z0-9_-]{12,}|csk-[A-Za-z0-9_-]{12,}|AQ\.[A-Za-z0-9_-]{12,}|SG\.[A-Za-z0-9._-]{12,}|hf_[A-Za-z0-9_-]{12,}|github_pat_[A-Za-z0-9_]{12,}|gh[pousr]_[A-Za-z0-9_-]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16})\b")]
     private static partial Regex TokenPrefixRegex();
 
     [GeneratedRegex(@"\[([0-9A-Fa-f:.]{2,45})\]")]
@@ -211,6 +211,10 @@ public static partial class DiagnosticLogHelper
 
     private static bool IsLocalIpAddress(IPAddress ip)
     {
+        if (ip.Equals(IPAddress.IPv6Any) || ip.Equals(IPAddress.Any))
+        {
+            return true;
+        }
         if (ip.AddressFamily == AddressFamily.InterNetwork)
         {
             byte[] b = ip.GetAddressBytes();

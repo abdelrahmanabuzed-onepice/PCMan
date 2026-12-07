@@ -429,4 +429,38 @@ public sealed class WaveFeaturesTests
         Assert.DoesNotContain("abdelrahman", jsonInv);
         Assert.Contains("[REDACTED-IP]", jsonInv);
     }
+
+    [Fact]
+    public void StartupService_DetectsWmiPersistenceAmsiNtdsutilTamper_AndHealthReportIsSanitized()
+    {
+        var (wmiRisk, wmiReason) = StartupService.EvaluateStartupRisk("powershell New-CimInstance __EventFilter CommandLineEventConsumer");
+        Assert.Equal("High", wmiRisk);
+        Assert.Contains("WMI event subscription", wmiReason);
+
+        var (ntdsRisk, _) = StartupService.EvaluateStartupRisk(@"ntdsutil.exe 'ac i ntds' 'ifm' 'create full C:\Temp\ntds'");
+        Assert.Equal("High", ntdsRisk);
+
+        var (ordRisk, _) = StartupService.EvaluateStartupRisk(@"rundll32.exe comsvcs.dll,#24 640 C:\Temp\out.dmp full");
+        Assert.Equal("High", ordRisk);
+
+        var (tamperRisk, _) = StartupService.EvaluateStartupRisk("wevtutil cl Security & netsh advfirewall set allprofiles state off");
+        Assert.Equal("High", tamperRisk);
+
+        var (amsiRisk, _) = StartupService.EvaluateStartupRisk("powershell amsiInitFailed search-ms:displayname=Docs");
+        Assert.Equal("High", amsiRisk);
+
+        var specs = new SystemSpecs(
+            "Windows 11 secret_key=leak99", "10.0.26100", "64-bit",
+            @"C:\Users\abdelrahman\vendor", "ProBook", "1.0",
+            "Ryzen 5", "6/12", "16 GB", "Radeon",
+            Array.Empty<StorageDriveSpec>(), Array.Empty<NetworkAdapterSpec>());
+        var snap = new HardwareSnapshot("Ryzen 5 203.0.113.55", 10, 55, 3200, 12, 0, "Radeon", 5, 45, 512, 2048, 128, 8, 900, 8, 16, 50, 10);
+
+        string txt = DiagnosticsService.BuildSanitizedHealthReportText(specs, snap);
+        Assert.DoesNotContain("leak99", txt);
+        Assert.DoesNotContain("abdelrahman", txt);
+        Assert.DoesNotContain("203.0.113.55", txt);
+        Assert.Contains("[REDACTED-IP]", txt);
+        Assert.Contains(@"C:\Users\<USER>\vendor", txt);
+    }
 }

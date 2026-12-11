@@ -127,10 +127,13 @@ public sealed class SecurityAuditService : ISecurityAuditService
             var names = new List<string>();
             foreach (ManagementBaseObject obj in searcher.Get())
             {
-                string? name = obj["displayName"]?.ToString()?.Trim();
-                if (!string.IsNullOrWhiteSpace(name))
+                using (obj)
                 {
-                    names.Add(name);
+                    string? name = obj["displayName"]?.ToString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(name))
+                    {
+                        names.Add(name);
+                    }
                 }
             }
 

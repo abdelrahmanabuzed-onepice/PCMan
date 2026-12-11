@@ -74,9 +74,8 @@ public sealed class PrivacyService : IPrivacyService
         }
 
         int deleted = 0;
-        foreach (string file in Directory.EnumerateFiles(dir, pattern, new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true }))
+        foreach (string file in DiagnosticLogHelper.EnumerateFilesNoReparseFollow(dir, pattern, ct))
         {
-            ct.ThrowIfCancellationRequested();
             try
             {
                 var info = new FileInfo(file);

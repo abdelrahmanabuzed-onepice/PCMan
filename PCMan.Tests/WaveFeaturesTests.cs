@@ -463,4 +463,102 @@ public sealed class WaveFeaturesTests
         Assert.Contains("[REDACTED-IP]", txt);
         Assert.Contains(@"C:\Users\<USER>\vendor", txt);
     }
+
+    [Fact]
+    public async Task Cycle342_HardenedServices_ProtectLogIntegrityInputsReportsAndAtomicSettings()
+    {
+        // 1. ActivityLogService: prevents log injection & redacts paths/IPs/secrets across disk reload.
+        string tempLog = Path.Combine(Path.GetTempPath(), $"pcman_c342_act_{Guid.NewGuid():N}.log");
+        try
+        {
+            var log = new ActivityLogService(tempLog);
+            log.Record("Net]\n[2099-01-01 00:00:00] [FakeAdmin", @"C:\Users\abdelrahman\secret.txt 203.0.113.99 token=tokAbc99\r\nforged");
+            string disk = File.ReadAllText(tempLog);
+            var lines = disk.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            Assert.Single(lines);
+            Assert.DoesNotContain("abdelrahman", disk);
+            Assert.DoesNotContain("203.0.113.99", disk);
+            Assert.DoesNotContain("tokAbc99", disk);
+            Assert.Contains("[REDACTED-IP]", disk);
+
+            var reloaded = new ActivityLogService(tempLog);
+            Assert.Single(reloaded.GetRecent(10));
+        }
+        finally
+        {
+            if (File.Exists(tempLog)) File.Delete(tempLog);
+        }
+
+        // 2. NetworkService adapter name sanitization.
+        Assert.Equal("Wi-Fi 2", NetworkService.SanitizeInterfaceName("Wi-Fi 2"));
+        Assert.Equal("Ethernet  calc", NetworkService.SanitizeInterfaceName("Ethernet\" & calc\r\n"));
+
+        // 3. AiStudioService safe port bounds & JSON error/choice guards.
+        var ai = new AiStudioService();
+        var badPortRes = await ai.TestLocalLlmAsync(new LocalLlmProcessInfo(10, "llama", 70000, 512.0, "--port 70000", false));
+        Assert.False(badPortRes.Success);
+        Assert.Contains("Invalid local server port", badPortRes.ReplyPreview);
+
+        Assert.True(AiStudioService.TryParseChatCompletionResponse(
+            """{"choices":[{"message":{"content":"Hi from 203.0.113.40 token=leak12"}}],"usage":{"completion_tokens":3}}""",
+            out string okPreview,
+            out int okTokens,
+            out _));
+        Assert.Equal(3, okTokens);
+        Assert.DoesNotContain("203.0.113.40", okPreview);
+        Assert.DoesNotContain("leak12", okPreview);
+
+        Assert.False(AiStudioService.TryParseChatCompletionResponse(
+            """{"error":{"message":"Denied smtp_pass=secretMail88"}}""",
+            out _,
+            out _,
+            out string errMsg));
+        Assert.DoesNotContain("secretMail88", errMsg);
+        Assert.False(AiStudioService.TryParseChatCompletionResponse("{broken-json", out _, out _, out string badJsonErr));
+        Assert.Contains("Malformed JSON", badJsonErr);
+
+        // 4. ProToolsService service identifier allowlist & TCP port validation.
+        var pro = new ProToolsService();
+        Assert.True(ProToolsService.IsValidServiceName("DiagTrack"));
+        Assert.False(ProToolsService.IsValidServiceName("DiagTrack\" & calc.exe"));
+        Assert.False(pro.TryToggleService("DiagTrack & calc", out string svcMsg));
+        Assert.Contains("Invalid Windows service identifier", svcMsg);
+        Assert.Contains("Invalid TCP port", await pro.KillProcessOnPortAsync(0));
+        Assert.Contains("Invalid TCP port", await pro.KillProcessOnPortAsync(65536));
+
+        // 5. DiagnosticsService elevated command allowlist & DiagnosticsViewModel Markdown sanitization.
+        Assert.True(DiagnosticsService.IsAllowedElevatedCommand(" sfc /scannow "));
+        Assert.True(DiagnosticsService.IsAllowedElevatedCommand("dism /online /cleanup-image /restorehealth"));
+        Assert.False(DiagnosticsService.IsAllowedElevatedCommand("sfc /scannow & calc.exe"));
+        Assert.False(DiagnosticsService.IsAllowedElevatedCommand("cmd /c whoami"));
+
+        var specs = new SystemSpecs(
+            "Windows 11 secret_key=leak99", "10.0.26100", "64-bit",
+            @"C:\Users\abdelrahman\vendor", "ProBook", "1.0",
+            "Ryzen 5", "6/12", "16 GB", "Radeon",
+            Array.Empty<StorageDriveSpec>(), Array.Empty<NetworkAdapterSpec>());
+        var snap = new HardwareSnapshot("Ryzen 5 203.0.113.55", 10, 55, 3200, 12, 0, "Radeon", 5, 45, 512, 2048, 128, 8, 900, 8, 16, 50, 10);
+        string md = PCMan.ViewModels.DiagnosticsViewModel.BuildMarkdownAuditBundle(
+            specs, snap, Array.Empty<SystemEventItem>(), new DateTime(2026, 12, 7, 12, 0, 0));
+        Assert.DoesNotContain("leak99", md);
+        Assert.DoesNotContain("abdelrahman", md);
+        Assert.DoesNotContain("203.0.113.55", md);
+        Assert.Contains("[REDACTED-IP]", md);
+
+        // 6. SettingsService atomic save & non-finite JSON load resilience.
+        string settingsPath = Path.Combine(Path.GetTempPath(), $"pcman_c342_set_{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(settingsPath, """{"RamWatchdogMinFreeGb": 99.0}""");
+            var settingsSvc = new SettingsService(settingsPath);
+            var clamped = settingsSvc.Load();
+            Assert.Equal(8.0, clamped.RamWatchdogMinFreeGb);
+            settingsSvc.Save(clamped with { ThemePreset = "Cryo Cyan" });
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(settingsPath)!, Path.GetFileName(settingsPath) + ".*.tmp"));
+        }
+        finally
+        {
+            if (File.Exists(settingsPath)) File.Delete(settingsPath);
+        }
+    }
 }

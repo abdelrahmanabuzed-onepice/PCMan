@@ -47,7 +47,8 @@ public sealed class StorageService : IStorageService
     {
         return Task.Run<IReadOnlyList<LargeFileItem>>(() =>
         {
-            long minBytes = minSizeMb * 1024L * 1024L;
+            long minBytes = Math.Max(1, minSizeMb) * 1024L * 1024L;
+            int safeMax = Math.Clamp(maxResults, 1, 500);
             string userRoot = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             var found = new List<LargeFileItem>();
 
@@ -63,9 +64,8 @@ public sealed class StorageService : IStorageService
             {
                 try
                 {
-                    foreach (string file in Directory.EnumerateFiles(dir, "*", new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true }))
+                    foreach (string file in DiagnosticLogHelper.EnumerateFilesNoReparseFollow(dir, "*", cancellationToken))
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
                         try
                         {
                             var info = new FileInfo(file);
@@ -86,7 +86,7 @@ public sealed class StorageService : IStorageService
                 }
             }
 
-            return found.OrderByDescending(f => f.SizeMb).Take(maxResults).ToList();
+            return found.OrderByDescending(f => f.SizeMb).Take(safeMax).ToList();
         }, cancellationToken);
     }
 
@@ -94,9 +94,6 @@ public sealed class StorageService : IStorageService
     {
         return Task.Run(() =>
         {
-            long freedBytes = 0;
-            int count = 0;
-
             string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
@@ -109,27 +106,36 @@ public sealed class StorageService : IStorageService
                 Path.Combine(localApp, "NVIDIA", "DXCache")
             };
 
-            foreach (string dir in cacheDirs.Where(Directory.Exists))
+            return CleanCacheDirectories(cacheDirs, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public static (double FreedMb, int FilesDeleted) CleanCacheDirectories(
+        IEnumerable<string> cacheDirs,
+        CancellationToken cancellationToken = default)
+    {
+        long freedBytes = 0;
+        int count = 0;
+
+        foreach (string dir in cacheDirs.Where(Directory.Exists))
+        {
+            foreach (string file in DiagnosticLogHelper.EnumerateFilesNoReparseFollow(dir, "*", cancellationToken))
             {
-                foreach (string file in Directory.EnumerateFiles(dir, "*", new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true }))
+                try
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    try
-                    {
-                        var info = new FileInfo(file);
-                        long len = info.Length;
-                        info.Delete();
-                        freedBytes += len;
-                        count++;
-                    }
-                    catch
-                    {
-                        // Skip locked cache files.
-                    }
+                    var info = new FileInfo(file);
+                    long len = info.Length;
+                    info.Delete();
+                    freedBytes += len;
+                    count++;
+                }
+                catch
+                {
+                    // Skip locked cache files.
                 }
             }
+        }
 
-            return (Math.Round(freedBytes / (1024.0 * 1024.0), 1), count);
-        }, cancellationToken);
+        return (Math.Round(freedBytes / (1024.0 * 1024.0), 1), count);
     }
 }

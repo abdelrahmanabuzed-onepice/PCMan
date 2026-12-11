@@ -107,10 +107,10 @@ public partial class DiagnosticsViewModel : ObservableObject
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("# PCMan Cryo Pro — Full Diagnostic Audit");
         sb.AppendLine($"- **Generated**: {generatedAt:yyyy-MM-dd HH:mm:ss}");
-        sb.AppendLine($"- **OS**: {specs.OsName} ({specs.OsVersion}, {specs.Architecture})");
-        sb.AppendLine($"- **Motherboard**: {specs.MotherboardManufacturer} {specs.MotherboardProduct} | BIOS `{specs.BiosVersion}`");
-        sb.AppendLine($"- **CPU**: {snap.CpuName} (`{snap.CpuLoadPercent}%`, `{snap.CpuTempCelsius}°C`, `{snap.CpuClockMhz} MHz`)");
-        sb.AppendLine($"- **GPU**: {snap.GpuName} (`{snap.GpuLoadPercent}%`, VRAM `{snap.GpuVramUsedMb}/{snap.GpuVramTotalMb} MB`)");
+        sb.AppendLine($"- **OS**: {DiagnosticLogHelper.SanitizeLogText(specs.OsName)} ({DiagnosticLogHelper.SanitizeLogText(specs.OsVersion)}, {DiagnosticLogHelper.SanitizeLogText(specs.Architecture)})");
+        sb.AppendLine($"- **Motherboard**: {DiagnosticLogHelper.SanitizeLogText(specs.MotherboardManufacturer)} {DiagnosticLogHelper.SanitizeLogText(specs.MotherboardProduct)} | BIOS `{DiagnosticLogHelper.SanitizeLogText(specs.BiosVersion)}`");
+        sb.AppendLine($"- **CPU**: {DiagnosticLogHelper.SanitizeLogText(snap.CpuName)} (`{snap.CpuLoadPercent}%`, `{snap.CpuTempCelsius}°C`, `{snap.CpuClockMhz} MHz`)");
+        sb.AppendLine($"- **GPU**: {DiagnosticLogHelper.SanitizeLogText(snap.GpuName)} (`{snap.GpuLoadPercent}%`, VRAM `{snap.GpuVramUsedMb}/{snap.GpuVramTotalMb} MB`)");
         sb.AppendLine($"- **RAM**: `{snap.RamUsedGb}/{snap.RamTotalGb} GB` (`{snap.RamLoadPercent}%`)");
         sb.AppendLine();
         sb.AppendLine("## Recent Windows System Errors");

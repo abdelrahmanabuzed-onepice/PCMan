@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -29,11 +30,11 @@ public sealed class StartupService : IStartupService
         RegexOptions.Compiled);
 
     private static readonly Regex CredentialDumpRe = new(
-        @"(?i)(?:\bprocdump(?:64)?(?:\.exe)?\b[^\r\n]*\blsass\b|\brundll32(?:\.exe)?\b[^\r\n]*\bcomsvcs\.dll\b[^\r\n]*(?:\bminidump\b|#24)|\bsekurlsa::|\bmimikatz\b|\bpypykatz\b|\bnanodump\b|\breg(?:\.exe)?\s+save\s+hklm[\\/](?:sam|system|security)\b|\bntdsutil(?:\.exe)?\b[^\r\n]*\bifm\b|\bvssadmin(?:\.exe)?\s+create\s+shadow\b)",
+        @"(?i)(?:\bprocdump(?:64)?(?:\.exe)?\b[^\r\n]*\blsass\b|\brundll32(?:\.exe)?\b[^\r\n]*\bcomsvcs\.dll\b[^\r\n]*(?:\bminidump\b|#24)|\bsekurlsa::|\bmimikatz\b|\bpypykatz\b|\bnanodump\b|\breg(?:\.exe)?\s+save\s+hklm[\\/](?:sam|system|security)\b|\breg(?:\.exe)?\s+add\s+[^\r\n]*Control\\Lsa[^\r\n]*\bRunAsPPL\b[^\r\n]*\/d\s+0\b|\breg(?:\.exe)?\s+add\s+[^\r\n]*SecurityProviders\\WDigest[^\r\n]*\bUseLogonCredential\b[^\r\n]*\/d\s+1\b|\bntdsutil(?:\.exe)?\b[^\r\n]*\bifm\b|\bvssadmin(?:\.exe)?\s+create\s+shadow\b)",
         RegexOptions.Compiled);
 
     private static readonly Regex DefenderOrShadowTamperRe = new(
-        @"(?i)(?:\bSet-MpPreference\s+[^\r\n]*-Disable(?:Realtime|Behavior|IOAV)Monitoring\b|\bAdd-MpPreference\s+[^\r\n]*-Exclusion(?:Path|Process)\b|\bvssadmin(?:\.exe)?\s+delete\s+shadows\b|\bwbadmin(?:\.exe)?\s+delete\s+catalog\b|\bbcdedit(?:\.exe)?\s+[^\r\n]*\brecoveryenabled\s+no\b|\bwevtutil(?:\.exe)?\s+(?:cl|clear-log)\b|\bClear-EventLog\b|\bnetsh(?:\.exe)?\s+advfirewall\s+set\s+[^\r\n]*\bstate\s+off\b)",
+        @"(?i)(?:\b(?:Set-MpPreference\s+[^\r\n]*-(?:Disable(?:RealtimeMonitoring|BehaviorMonitoring|IOAVProtection|ArchiveScanning|ScriptScanning)|PUAProtection\s+(?:0|Disabled)|EnableControlledFolderAccess\s+(?:0|Disabled))\b|\bAdd-MpPreference\s+[^\r\n]*-Exclusion(?:Path|Process|Extension)\b|\bStop-Service\s+(?:WinDefend|Sense|WdNisSvc|MpsSvc)\b|\btaskkill(?:\.exe)?\s+[^\r\n]*\/im\s+MsMpEng\.exe\b|\bvssadmin(?:\.exe)?\s+delete\s+shadows\b|\bwbadmin(?:\.exe)?\s+delete\s+catalog\b|\bbcdedit(?:\.exe)?\s+[^\r\n]*\brecoveryenabled\s+no\b|\bwevtutil(?:\.exe)?\s+(?:cl|clear-log)\b|\bClear-EventLog\b|\bnetsh(?:\.exe)?\s+advfirewall\s+set\s+[^\r\n]*\bstate\s+off\b)|reg(?:\.exe)?\s+add\s+[^\r\n]*Windows\s+Defender[^\r\n]*\b(?:Disable(?:RealtimeMonitoring|AntiSpyware)|(?:PUAProtection|EnableControlledFolderAccess)\b[^\r\n]*\/d\s+0)\b)",
         RegexOptions.Compiled);
 
     private static readonly Regex WmiPersistenceRe = new(
@@ -41,12 +42,34 @@ public sealed class StartupService : IStartupService
         RegexOptions.Compiled);
 
     private static readonly Regex AmsiOrPhishingSchemeRe = new(
-        @"(?i)(?:\b(?:amsiInitFailed|AmsiUtils|Set-ExecutionPolicy\s+Unrestricted)\b|(?:search-ms|ms-appinstaller|ms-msdt):)",
+        @"(?i)(?:\b(?:amsiInitFailed|AmsiUtils|Set-ExecutionPolicy\s+Unrestricted)\b|(?:search-ms|ms-appinstaller|ms-msdt|ms-cxh|ms-cxh-full|ms-officecmd|mhtml):|\bhh(?:\.exe)?\s+https?:)",
+        RegexOptions.Compiled);
+
+    private static readonly Regex EmptyQuoteObfRe = new(
+        @"(?<=[A-Za-z0-9-])(?:''|"""")(?=[A-Za-z0-9-])",
+        RegexOptions.Compiled);
+
+    private static readonly Regex CaretEscapeRe = new(
+        @"\^([A-Za-z0-9_.:/\\=-])",
+        RegexOptions.Compiled);
+
+    private static readonly Regex BacktickEscapeRe = new(
+        @"`(.)",
         RegexOptions.Compiled);
 
     private static readonly Regex RemoteUrlRe = new(
         @"(?i)https?://(?!127\.0\.0\.1|localhost)",
         RegexOptions.Compiled);
+
+    private static string DeobfuscateCommand(string command)
+    {
+        string normalized = EmptyQuoteObfRe.Replace(command, string.Empty);
+        normalized = CaretEscapeRe.Replace(normalized, "$1");
+        return BacktickEscapeRe.Replace(normalized, "$1");
+    }
+
+    private static bool MatchesAny(Regex pattern, string raw, string normalized)
+        => pattern.IsMatch(raw) || (!string.Equals(raw, normalized, StringComparison.Ordinal) && pattern.IsMatch(normalized));
 
     public static (string RiskLevel, string RiskReason) EvaluateStartupRisk(string? command)
     {
@@ -55,42 +78,44 @@ public sealed class StartupService : IStartupService
             return ("Low", "Standard startup item");
         }
 
-        if (EncodedPowerShellRe.IsMatch(command))
+        string normalized = DeobfuscateCommand(command);
+
+        if (MatchesAny(EncodedPowerShellRe, command, normalized))
         {
             return ("High", "Encoded or hidden PowerShell execution");
         }
 
-        if (CredentialDumpRe.IsMatch(command))
+        if (MatchesAny(CredentialDumpRe, command, normalized))
         {
             return ("High", "Credential dumping or sensitive registry hive extraction attempt");
         }
 
-        if (DefenderOrShadowTamperRe.IsMatch(command))
+        if (MatchesAny(DefenderOrShadowTamperRe, command, normalized))
         {
             return ("High", "Security defense or shadow-copy tampering attempt");
         }
 
-        if (WmiPersistenceRe.IsMatch(command))
+        if (MatchesAny(WmiPersistenceRe, command, normalized))
         {
             return ("High", "WMI event subscription persistence pattern");
         }
 
-        if (AmsiOrPhishingSchemeRe.IsMatch(command))
+        if (MatchesAny(AmsiOrPhishingSchemeRe, command, normalized))
         {
             return ("High", "Defense bypass or high-risk script/URI execution");
         }
 
-        if (LolbinExecRe.IsMatch(command))
+        if (MatchesAny(LolbinExecRe, command, normalized))
         {
             return ("High", "Living-off-the-land binary (LOLBin) startup invocation");
         }
 
-        if (SuspiciousStagingPathRe.IsMatch(command))
+        if (MatchesAny(SuspiciousStagingPathRe, command, normalized))
         {
             return ("Medium", "Launches from temporary or shared public directory");
         }
 
-        if (RemoteUrlRe.IsMatch(command))
+        if (MatchesAny(RemoteUrlRe, command, normalized))
         {
             return ("Medium", "Remote HTTP/HTTPS URL embedded in startup command");
         }
@@ -116,10 +141,14 @@ public sealed class StartupService : IStartupService
         try
         {
             string startupDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-            if (!string.IsNullOrWhiteSpace(startupDir) && Directory.Exists(startupDir))
+            if (!string.IsNullOrWhiteSpace(startupDir) && Directory.Exists(startupDir) && !DiagnosticLogHelper.HasSymlinkOrJunctionInPath(startupDir))
             {
                 foreach (string file in Directory.EnumerateFiles(startupDir))
                 {
+                    if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(file))
+                    {
+                        continue;
+                    }
                     var (risk, reason) = EvaluateStartupRisk(file);
                     list.Add(new StartupEntryItem(Path.GetFileName(file), file, "Startup Folder", true, risk, reason));
                 }
@@ -163,8 +192,14 @@ public sealed class StartupService : IStartupService
             {
                 string startupDir = Path.GetFullPath(Environment.GetFolderPath(Environment.SpecialFolder.Startup))
                     .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(startupDir))
+                {
+                    return false;
+                }
                 string fullTarget = Path.GetFullPath(entry.Command);
-                if (fullTarget.StartsWith(startupDir, StringComparison.OrdinalIgnoreCase) && File.Exists(fullTarget))
+                if (fullTarget.StartsWith(startupDir, StringComparison.OrdinalIgnoreCase) &&
+                    !DiagnosticLogHelper.HasSymlinkOrJunctionInPath(fullTarget) &&
+                    File.Exists(fullTarget))
                 {
                     File.Delete(fullTarget);
                     return true;
@@ -181,7 +216,8 @@ public sealed class StartupService : IStartupService
 
     public bool AddStartupEntry(string name, string executablePath)
     {
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(executablePath))
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(executablePath) ||
+            name.Any(char.IsControl) || executablePath.Any(char.IsControl))
         {
             return false;
         }

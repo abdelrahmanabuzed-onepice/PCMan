@@ -1,15 +1,50 @@
+import hmac
 import http.server
 import os
 import secrets
 import socketserver
+import stat
 import sys
 
 PORT = 8787
 TOKEN = sys.argv[1] if len(sys.argv) > 1 else secrets.token_hex(8)
+_DESKTOP_ROOT = os.path.join(os.path.expanduser("~"), "Desktop", "PCMan")
 FILES = {
-    f"/{TOKEN}/PCMan_v1.24.2_Standalone_win-x64.exe": r"C:\Users\nuns\Desktop\PCMan\v1.24.2\PCMan_v1.24.2_Standalone_win-x64.exe",
-    f"/{TOKEN}/PCMan_v1.24.2_Standalone_linux-x64": r"C:\Users\nuns\Desktop\PCMan\v1.24.2-Linux\PCMan_v1.24.2_Standalone_linux-x64",
+    "PCMan_v1.24.2_Standalone_win-x64.exe": os.path.join(
+        _DESKTOP_ROOT, "v1.24.2", "PCMan_v1.24.2_Standalone_win-x64.exe"
+    ),
+    "PCMan_v1.24.2_Standalone_linux-x64": os.path.join(
+        _DESKTOP_ROOT, "v1.24.2-Linux", "PCMan_v1.24.2_Standalone_linux-x64"
+    ),
 }
+
+
+def _is_symlink_or_reparse(path: str) -> bool:
+    try:
+        if os.path.islink(path):
+            return True
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if stat.S_ISLNK(getattr(st, "st_mode", 0)):
+        return True
+    attrs = getattr(st, "st_file_attributes", 0)
+    if attrs & 0x400:
+        tag = getattr(st, "st_reparse_tag", 0)
+        if tag in (0, 0xA0000003, 0xA000000C):
+            return True
+    return False
+
+
+def _has_symlink_or_reparse_ancestor(path: str) -> bool:
+    cur = os.path.abspath(path)
+    while True:
+        if _is_symlink_or_reparse(cur):
+            return True
+        parent = os.path.dirname(cur)
+        if not parent or parent == cur:
+            return False
+        cur = parent
 
 
 class PrivateShareHandler(http.server.BaseHTTPRequestHandler):
@@ -19,27 +54,50 @@ class PrivateShareHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self._handle(send_body=True)
 
+    def _send_security_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cache-Control", "no-store")
+
     def _handle(self, send_body: bool):
-        path = self.path.split("?", 1)[0]
-        target = FILES.get(path)
-        if not target or not os.path.isfile(target):
+        raw_path = self.path.split("?", 1)[0].lstrip("/")
+        parts = raw_path.split("/", 1)
+        if len(parts) != 2 or not hmac.compare_digest(parts[0], TOKEN):
             self.send_response(404)
+            self._send_security_headers()
             self.end_headers()
             if send_body:
                 self.wfile.write(b"Not found")
             return
 
-        size = os.path.getsize(target)
-        filename = os.path.basename(target)
-        self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-        self.send_header("Content-Length", str(size))
-        self.end_headers()
-        if send_body:
+        target = FILES.get(parts[1])
+        if not target or _has_symlink_or_reparse_ancestor(target) or not os.path.isfile(target):
+            self.send_response(404)
+            self._send_security_headers()
+            self.end_headers()
+            if send_body:
+                self.wfile.write(b"Not found")
+            return
+
+        try:
+            size = os.path.getsize(target)
             with open(target, "rb") as f:
-                while chunk := f.read(1024 * 256):
-                    self.wfile.write(chunk)
+                self.send_response(200)
+                self._send_security_headers()
+                self.send_header("Content-Type", "application/octet-stream")
+                filename = os.path.basename(target)
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                self.send_header("Content-Length", str(size))
+                self.end_headers()
+                if send_body:
+                    while chunk := f.read(1024 * 256):
+                        self.wfile.write(chunk)
+        except OSError:
+            self.send_response(500)
+            self._send_security_headers()
+            self.end_headers()
+            if send_body:
+                self.wfile.write(b"Read error")
 
     def log_message(self, format, *args):
         pass

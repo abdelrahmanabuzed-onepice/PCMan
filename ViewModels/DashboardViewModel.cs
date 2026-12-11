@@ -275,12 +275,24 @@ public partial class DashboardViewModel : ObservableObject
         }
         else
         {
-            string path = _telemetryRecorder.StartRecording();
-            IsRecordingTelemetry = true;
-            TelemetryRecordButtonText = "Stop Rec";
-            TelemetryRecordStatus = $"Recording CSV (0 rows) -> {Path.GetFileName(path)}";
-            OptimizeStatus = $"Started live CSV telemetry recording: {path}";
-            LogActivity("Telemetry", $"Started CSV recording: {Path.GetFileName(path)}");
+            try
+            {
+                string path = _telemetryRecorder.StartRecording();
+                IsRecordingTelemetry = true;
+                TelemetryRecordButtonText = "Stop Rec";
+                TelemetryRecordStatus = $"Recording CSV (0 rows) -> {Path.GetFileName(path)}";
+                OptimizeStatus = DiagnosticLogHelper.SanitizeLogText($"Started live CSV telemetry recording: {path}");
+                LogActivity("Telemetry", $"Started CSV recording: {Path.GetFileName(path)}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                IsRecordingTelemetry = false;
+                TelemetryRecordButtonText = "Record CSV";
+                TelemetryRecordStatus = "CSV Blocked";
+                string err = DiagnosticLogHelper.SanitizeLogText($"CSV recording blocked: {ex.Message}");
+                OptimizeStatus = err;
+                LogActivity("Telemetry", err);
+            }
         }
     }
 

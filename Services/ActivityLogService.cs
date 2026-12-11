@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -82,9 +83,28 @@ public sealed class ActivityLogService : IActivityLogService
         return true;
     }
 
+    private static string SanitizeSingleLineField(string? value, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return fallback;
+        }
+
+        string cleaned = DiagnosticLogHelper.SanitizeLogText(value)
+            .Replace("\r", " ", StringComparison.Ordinal)
+            .Replace("\n", " ", StringComparison.Ordinal)
+            .Trim();
+        return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
+    }
+
     public void Record(string category, string message)
     {
-        var entry = new ActivityLogEntry(DateTime.Now, category, message);
+        string safeCategory = SanitizeSingleLineField(category, "General")
+            .Replace('[', '(')
+            .Replace(']', ')');
+        string safeMessage = SanitizeSingleLineField(message, string.Empty);
+
+        var entry = new ActivityLogEntry(DateTime.Now, safeCategory, safeMessage);
         lock (_sync)
         {
             _entries.Insert(0, entry);

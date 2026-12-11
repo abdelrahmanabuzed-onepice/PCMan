@@ -46,7 +46,7 @@ public static partial class DiagnosticLogHelper
     [GeneratedRegex(@"--fit-ctx\s+(\d+)|--ctx-size\s+(\d+)|-c\s+(\d+)")]
     private static partial Regex CtxRegex();
 
-    [GeneratedRegex(@"--api-key(?:\s+|=)(\S+)")]
+    [GeneratedRegex(@"--api-key(?:\s+|=)(?!\[REDACTED\b)([^\s&,;""'\}\])]+)")]
     private static partial Regex ApiKeyRegex();
 
     [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
@@ -64,31 +64,34 @@ public static partial class DiagnosticLogHelper
     [GeneratedRegex(@"TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex NetstatLineRegex();
 
-    [GeneratedRegex(@"([A-Za-z]:[\\/]+Users[\\/]+)(?!(?:Public|Default(?:\s+User)?|All Users|<USER>|\[REDACTED-USER\])(?:[\\/]|$))([^\\/:*?""<>|\r\n\s';]+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"([A-Za-z]:[\\/]+Users[\\/]+)(?!(?:Public|Default(?:\s+User)?|All Users|<USER>|\[REDACTED-USER\])(?:[\\/\]}""',;)\s]|$))([^\\/:*?""<>|\r\n\s';\]\}),]+)", RegexOptions.IgnoreCase)]
     private static partial Regex WindowsUserPathRegex();
 
-    [GeneratedRegex(@"(/home/)(?!(?:<USER>|linuxbrew|\[REDACTED-USER\])(?:/|$))([^/\r\n\s""';<>]+)")]
+    [GeneratedRegex(@"(/home/)(?!(?:<USER>|linuxbrew|\[REDACTED-USER\])(?:/|$|[\]}""',;)\s]))([^/\r\n\s""';<>\]\}),]+)")]
     private static partial Regex LinuxUserPathRegex();
 
-    [GeneratedRegex(@"(?i)(\b(?:proxy-authorization|authorization|x-goog-api-key|x-api-key|api-key)[""']?\s*:\s*[""']?(?:(?:bearer|basic|token)\s+)?|\bbearer\s+|\b(?:basic|token)\s+(?=(?-i:[A-Za-z0-9._\-~+/=]*(?:[\d_\-~+/=]|[a-z][A-Z]|[A-Z]{2,}[a-z0-9])|[A-Za-z0-9]{12,})))(?!(?:bearer|basic|token)\s+\[REDACTED\b)(?!\[REDACTED\b)([^\s,;""']+)")]
+    [GeneratedRegex(@"(?i)(\b(?:proxy-authorization|authorization)[""']?\s*:\s*[""']?(?:(?:bearer|basic|token|apikey|api-key)\s+)?|(?<!-)\b(?:x-auth-token|x-csrf-token|x-xsrf-token|x-goog-api-key|x-api-key|api-key)[""']?\s*:\s*[""']?(?:(?:bearer|basic|token|apikey|api-key)\s+)?|(?<!-)\bbearer\s+|(?<=-)\bbearer\s+(?=(?-i:[A-Za-z0-9._\-~+/=]*(?:[\d_~+/=]|[a-z][A-Z]|[A-Z]{2,}[a-z0-9])|[A-Za-z0-9]{12,}))|(?<!-)\b(?:basic|token|apikey|api-key)\s+(?=(?-i:[A-Za-z0-9._\-~+/=]*(?:[\d_~+/=]|[a-z][A-Z]|[A-Z]{2,}[a-z0-9])|[A-Za-z0-9]{12,})))(?!(?:bearer|basic|token|apikey|api-key)\s+\[REDACTED\b)(?!\[REDACTED\b)([^\s&,;""'\}\])]+)")]
     private static partial Regex BearerTokenRegex();
 
-    [GeneratedRegex(@"(?i)((?:--|\b)(?:api[_-]?key|password|passwd|pwd|client[_-]?secret|secret[_-]?key|secret|x-goog-api-key|auth[_-]?token|access[_-]?token|refresh[_-]?token|token)[""']?\s*[:=]\s*[""']?)(?!\[REDACTED\b)([^\s,;""']+)")]
+    [GeneratedRegex(@"(?i)((?:^|(?<=[\s(\[{,;""'=]))--?(?:api[_-]?key|password|passwd|pwd|client[_-]?secret|secret[_-]?key|private[_-]?key|secret|x-goog-api-key|x-auth-token|x-csrf-token|x?[_-]?csrftoken|x?[_-]?xsrf[_-]?token|auth[_-]?token|access[_-]?token|refresh[_-]?token|session[_-]?token|id[_-]?token|csrf[_-]?token|proxy[_-]?pass(?:word)?|smtp[_-]?pass(?:word)?|db[_-]?password|token|auth)(?:\s*=\s*|\s+)[""']?|(?<![A-Za-z0-9_-])(?:api[_-]?key|password|passwd|pwd|client[_-]?secret|secret[_-]?key|private[_-]?key|secret|x-goog-api-key|x-auth-token|x-csrf-token|x?[_-]?csrftoken|x?[_-]?xsrf[_-]?token|auth[_-]?token|access[_-]?token|refresh[_-]?token|session[_-]?token|id[_-]?token|csrf[_-]?token|proxy[_-]?pass(?:word)?|smtp[_-]?pass(?:word)?|db[_-]?password|token|auth)[""']?\s*[:=]\s*[""']?|(?<=-)(?<!\bnon-)\b(?:api[_-]?key|password|passwd|pwd|client[_-]?secret|secret[_-]?key|private[_-]?key|secret|x-goog-api-key|x-auth-token|x-csrf-token|x?[_-]?csrftoken|x?[_-]?xsrf[_-]?token|auth[_-]?token|access[_-]?token|refresh[_-]?token|session[_-]?token|id[_-]?token|csrf[_-]?token|proxy[_-]?pass(?:word)?|smtp[_-]?pass(?:word)?|db[_-]?password|token|auth)[""']?\s*[:=]\s*[""']?(?=(?-i:[^\s&,;""'\}\])]*(?:[\d_~+/=]|[a-z][A-Z]|[A-Z]{2,}[a-z0-9])|[A-Za-z0-9]{12,})))(?!\[REDACTED\b|(?:Bearer|Basic|Token|ApiKey|Api-Key)\s+\[REDACTED\b)([^\s&,;""'\}\])]+)")]
     private static partial Regex KeyValueSecretRegex();
 
     [GeneratedRegex(@"([A-Za-z0-9+.-]+://)([^:\s/@]+)(?::([^@\s/]*))?@")]
     private static partial Regex UrlUserInfoRegex();
 
-    [GeneratedRegex(@"\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}|gsk_[A-Za-z0-9_-]{12,}|pplx-[A-Za-z0-9_-]{12,}|nvapi-[A-Za-z0-9_-]{12,}|csk-[A-Za-z0-9_-]{12,}|AQ\.[A-Za-z0-9_-]{12,}|SG\.[A-Za-z0-9._-]{12,}|hf_[A-Za-z0-9_-]{12,}|github_pat_[A-Za-z0-9_]{12,}|gh[pousr]_[A-Za-z0-9_-]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16})\b")]
+    [GeneratedRegex(@"(?i)(nonnumeric port:\s*'?)((?!\[REDACTED\b)[^/'""@\s]+@)")]
+    private static partial Regex NonnumericPortUserinfoRegex();
+
+    [GeneratedRegex(@"\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}|gsk_[A-Za-z0-9_-]{12,}|pplx-[A-Za-z0-9_-]{12,}|nvapi-[A-Za-z0-9_-]{12,}|csk-[A-Za-z0-9_-]{12,}|AQ\.[A-Za-z0-9_-]{12,}|SG\.(?:[A-Za-z0-9_-]{12,}(?:\.[A-Za-z0-9_-]+)?|[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,})|hf_[A-Za-z0-9_-]{12,}|github_pat_[A-Za-z0-9_]{12,}|gh[pousr]_[A-Za-z0-9_-]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{16})\b")]
     private static partial Regex TokenPrefixRegex();
 
-    [GeneratedRegex(@"\[([0-9A-Fa-f:.]{2,45})\]")]
+    [GeneratedRegex(@"\[([0-9A-Fa-f:.]{2,45})(?:%[A-Za-z0-9_.-]+)?\]")]
     private static partial Regex BracketedIpv6Regex();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9:.])((?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f:.]{0,15})(?![A-Za-z0-9:.])")]
+    [GeneratedRegex(@"(?<![A-Za-z0-9:.])((?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f:.]{0,15})(?:%[A-Za-z0-9_.-]+)?(?![A-Za-z0-9:.%])")]
     private static partial Regex BareIpv6Regex();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9._-])\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b(?![A-Za-z0-9._-])")]
+    [GeneratedRegex(@"(?<!\d)(?<!\d\.)(\d{1,3}(?:\.\d{1,3}){3})(?!\d|\.\d)")]
     private static partial Regex Ipv4Regex();
 
     [GeneratedRegex(@"(?:^|[\s(\[,;])(?:v|ver|version|build|kernel|bios|driver|release)\s*[:=#-]?\s*$", RegexOptions.IgnoreCase)]
@@ -175,6 +178,7 @@ public static partial class DiagnosticLogHelper
         text = WindowsUserPathRegex().Replace(text, "$1<USER>");
         text = LinuxUserPathRegex().Replace(text, "$1<USER>");
         text = UrlUserInfoRegex().Replace(text, "$1[REDACTED]@");
+        text = NonnumericPortUserinfoRegex().Replace(text, "$1[REDACTED]@");
         text = ApiKeyRegex().Replace(text, "--api-key [REDACTED]");
         text = BearerTokenRegex().Replace(text, "$1[REDACTED]");
         text = TokenPrefixRegex().Replace(text, "[REDACTED]");
@@ -191,8 +195,12 @@ public static partial class DiagnosticLogHelper
         });
         text = Ipv4Regex().Replace(text, match =>
         {
-            string ip = match.Value;
-            if (ip == "0.0.0.0" || (IPAddress.TryParse(ip, out IPAddress? parsedV4) && IsLocalIpAddress(parsedV4)))
+            string ip = match.Groups[1].Value;
+            if (!IPAddress.TryParse(ip, out IPAddress? parsedV4) || parsedV4.AddressFamily != AddressFamily.InterNetwork)
+            {
+                return match.Value;
+            }
+            if (ip == "0.0.0.0" || IsLocalIpAddress(parsedV4))
             {
                 return ip;
             }
@@ -218,7 +226,8 @@ public static partial class DiagnosticLogHelper
         if (ip.AddressFamily == AddressFamily.InterNetwork)
         {
             byte[] b = ip.GetAddressBytes();
-            return b[0] == 10
+            return b[0] == 0
+                || b[0] == 10
                 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
                 || (b[0] == 192 && b[1] == 168)
                 || b[0] == 127
@@ -294,7 +303,8 @@ public static partial class DiagnosticLogHelper
         string cmd = commandLine ?? string.Empty;
         int port = 11434;
         var pm = PortRegex().Match(cmd);
-        if (pm.Success && int.TryParse(pm.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPort))
+        if (pm.Success && int.TryParse(pm.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPort) &&
+            parsedPort is >= 1 and <= 65535)
         {
             port = parsedPort;
         }
@@ -414,5 +424,231 @@ public static partial class DiagnosticLogHelper
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Enumerates regular files beneath <paramref name="rootDir"/> without descending into
+    /// NTFS junctions, directory symlinks, or file symlinks so cleanup never modifies external targets.
+    /// </summary>
+    /// <summary>
+    /// Returns true if the target file or any existing ancestor directory is a symbolic link or NTFS junction.
+    /// </summary>
+    public static bool HasSymlinkOrJunctionInPath(string? fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath) || fullPath.Any(char.IsControl))
+            return true;
+
+        try
+        {
+            string normalized = Path.GetFullPath(fullPath);
+            var leafFileInfo = new FileInfo(normalized);
+            if (leafFileInfo.LinkTarget is not null ||
+                ((int)leafFileInfo.Attributes != -1 && (leafFileInfo.Attributes & FileAttributes.ReparsePoint) != 0))
+            {
+                return true;
+            }
+
+            DirectoryInfo? dir = Directory.Exists(normalized)
+                ? new DirectoryInfo(normalized)
+                : new DirectoryInfo(Path.GetDirectoryName(normalized) ?? string.Empty);
+
+            while (dir is not null && dir.Parent is not null)
+            {
+                if (dir.Exists && (dir.LinkTarget is not null || (dir.Attributes & FileAttributes.ReparsePoint) != 0))
+                    return true;
+                dir = dir.Parent;
+            }
+        }
+        catch
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public static string WriteAtomicUtf8Text(string targetPath, string content, Encoding? encoding = null)
+    {
+        if (string.IsNullOrWhiteSpace(targetPath) || targetPath.Any(char.IsControl) || HasSymlinkOrJunctionInPath(targetPath))
+        {
+            throw new UnauthorizedAccessException(
+                SanitizeLogText($"Refused symlink/junction output path: '{targetPath}'"));
+        }
+
+        string fullPath = Path.GetFullPath(targetPath);
+        string? parentDir = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrWhiteSpace(parentDir))
+        {
+            Directory.CreateDirectory(parentDir);
+        }
+
+        if (HasSymlinkOrJunctionInPath(fullPath))
+        {
+            throw new UnauthorizedAccessException(
+                SanitizeLogText($"Refused symlink/junction output path: '{fullPath}'"));
+        }
+
+        Encoding enc = encoding ?? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        string tmpPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(tmpPath, content, enc);
+            if (HasSymlinkOrJunctionInPath(fullPath))
+            {
+                throw new UnauthorizedAccessException(
+                    SanitizeLogText($"Refused symlink/junction output path: '{fullPath}'"));
+            }
+            File.Move(tmpPath, fullPath, overwrite: true);
+            tmpPath = string.Empty;
+            return fullPath;
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(tmpPath))
+            {
+                try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+            }
+        }
+    }
+
+    public static string ReadSafeTextFile(string targetPath, int maxBytes = 2 * 1024 * 1024, Encoding? encoding = null)
+    {
+        if (maxBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxBytes), "maxBytes must be positive.");
+        }
+        if (string.IsNullOrWhiteSpace(targetPath) || targetPath.Any(char.IsControl) || HasSymlinkOrJunctionInPath(targetPath))
+        {
+            throw new UnauthorizedAccessException(
+                SanitizeLogText($"Refused symlink/junction input path: '{targetPath}'"));
+        }
+
+        string fullPath = Path.GetFullPath(targetPath);
+        var info = new FileInfo(fullPath);
+        if (!info.Exists)
+        {
+            throw new FileNotFoundException("Input file not found.", fullPath);
+        }
+        if (info.Length > maxBytes)
+        {
+            throw new InvalidDataException($"File exceeds maximum allowed size ({maxBytes} bytes).");
+        }
+        if (HasSymlinkOrJunctionInPath(fullPath))
+        {
+            throw new UnauthorizedAccessException(
+                SanitizeLogText($"Refused symlink/junction input path: '{fullPath}'"));
+        }
+
+        using var fs = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (HasSymlinkOrJunctionInPath(fullPath))
+        {
+            throw new UnauthorizedAccessException(
+                SanitizeLogText($"Refused symlink/junction input path: '{fullPath}'"));
+        }
+        if (fs.CanSeek && fs.Length > maxBytes)
+        {
+            throw new InvalidDataException($"File exceeds maximum allowed size ({maxBytes} bytes).");
+        }
+        byte[] buffer = new byte[Math.Min(maxBytes + 1, 81920)];
+        using var ms = new MemoryStream();
+        int read;
+        while ((read = fs.Read(buffer, 0, Math.Min(buffer.Length, (maxBytes + 1) - (int)ms.Length))) > 0)
+        {
+            ms.Write(buffer, 0, read);
+            if (ms.Length > maxBytes)
+            {
+                throw new InvalidDataException($"File exceeds maximum allowed size ({maxBytes} bytes).");
+            }
+        }
+
+        Encoding enc = encoding ?? Encoding.UTF8;
+        return enc.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+    }
+
+    public static IEnumerable<string> EnumerateFilesNoReparseFollow(
+        string rootDir,
+        string searchPattern = "*",
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(rootDir) || !Directory.Exists(rootDir))
+        {
+            yield break;
+        }
+
+        try
+        {
+            var rootInfo = new DirectoryInfo(rootDir);
+            if ((rootInfo.Attributes & FileAttributes.ReparsePoint) != 0 || rootInfo.LinkTarget is not null)
+            {
+                yield break;
+            }
+        }
+        catch
+        {
+            yield break;
+        }
+
+        var stack = new Stack<string>();
+        stack.Push(rootDir);
+
+        while (stack.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string current = stack.Pop();
+
+            IEnumerable<string> subDirs;
+            try
+            {
+                subDirs = Directory.EnumerateDirectories(current);
+            }
+            catch
+            {
+                subDirs = Array.Empty<string>();
+            }
+
+            foreach (string subDir in subDirs)
+            {
+                try
+                {
+                    var di = new DirectoryInfo(subDir);
+                    if ((di.Attributes & FileAttributes.ReparsePoint) == 0 && di.LinkTarget is null)
+                    {
+                        stack.Push(subDir);
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            IEnumerable<string> files;
+            try
+            {
+                files = Directory.EnumerateFiles(current, searchPattern);
+            }
+            catch
+            {
+                files = Array.Empty<string>();
+            }
+
+            foreach (string file in files)
+            {
+                bool skip = false;
+                try
+                {
+                    var fi = new FileInfo(file);
+                    skip = (fi.Attributes & FileAttributes.ReparsePoint) != 0 || fi.LinkTarget is not null;
+                }
+                catch
+                {
+                    skip = true;
+                }
+
+                if (!skip)
+                {
+                    yield return file;
+                }
+            }
+        }
     }
 }

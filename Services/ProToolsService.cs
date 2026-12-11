@@ -36,24 +36,34 @@ public sealed class ProToolsService : IProToolsService
 
     public bool TryToggleService(string serviceName, out string message)
     {
-        string current = QueryServiceStatus(serviceName);
+        if (!IsValidServiceName(serviceName))
+        {
+            message = "Invalid Windows service identifier.";
+            return false;
+        }
+
+        string safeName = serviceName.Trim();
+        string current = QueryServiceStatus(safeName);
         string verb = current.Equals("RUNNING", StringComparison.OrdinalIgnoreCase) ? "stop" : "start";
         try
         {
-            using var p = Process.Start(new ProcessStartInfo
+            var psi = new ProcessStartInfo
             {
                 FileName = "sc.exe",
-                Arguments = $"{verb} \"{serviceName}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true
-            });
+            };
+            psi.ArgumentList.Add(verb);
+            psi.ArgumentList.Add(safeName);
+
+            using var p = Process.Start(psi);
             p?.WaitForExit(5000);
-            message = $"Sent '{verb}' to {serviceName}.";
+            message = $"Sent '{verb}' to {safeName}.";
             return true;
         }
         catch (Exception ex)
         {
-            message = $"Service control failed: {ex.Message}";
+            message = $"Service control failed: {DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
             return false;
         }
     }
@@ -116,6 +126,11 @@ public sealed class ProToolsService : IProToolsService
 
     public async Task<string> KillProcessOnPortAsync(int port, CancellationToken cancellationToken = default)
     {
+        if (port is < 1 or > 65535)
+        {
+            return $"Invalid TCP port: {port}.";
+        }
+
         try
         {
             using var p = new Process
@@ -150,7 +165,7 @@ public sealed class ProToolsService : IProToolsService
                 }
                 catch (Exception ex)
                 {
-                    return $"Could not kill PID {pid} on port {port}: {ex.Message}";
+                    return $"Could not kill PID {pid} on port {port}: {DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
                 }
             }
 
@@ -162,7 +177,7 @@ public sealed class ProToolsService : IProToolsService
         }
         catch (Exception ex)
         {
-            return $"Failed to inspect port {port}: {ex.Message}";
+            return $"Failed to inspect port {port}: {DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
         }
     }
 
@@ -185,7 +200,7 @@ public sealed class ProToolsService : IProToolsService
         }
         catch (Exception ex)
         {
-            return $"Hash failed: {ex.Message}";
+            return $"Hash failed: {DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
         }
     }
 
@@ -198,25 +213,54 @@ public sealed class ProToolsService : IProToolsService
         }
         catch (Exception ex)
         {
-            return $"Unable to read hosts file: {ex.Message}";
+            return $"Unable to read hosts file: {DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
         }
+    }
+
+    public static bool IsValidServiceName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        string trimmed = name.Trim();
+        if (trimmed.Length > 128)
+        {
+            return false;
+        }
+
+        foreach (char c in trimmed)
+        {
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static string QueryServiceStatus(string name)
     {
+        if (!IsValidServiceName(name))
+        {
+            return "UNKNOWN";
+        }
+
         try
         {
-            using var p = new Process
+            var psi = new ProcessStartInfo
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "sc.exe",
-                    Arguments = $"query \"{name}\"",
-                    RedirectStandardOutput = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
+                FileName = "sc.exe",
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
             };
+            psi.ArgumentList.Add("query");
+            psi.ArgumentList.Add(name.Trim());
+
+            using var p = new Process { StartInfo = psi };
             p.Start();
             string output = p.StandardOutput.ReadToEnd();
             p.WaitForExit(2000);

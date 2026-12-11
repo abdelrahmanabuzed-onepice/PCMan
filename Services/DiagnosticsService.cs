@@ -12,14 +12,28 @@ namespace PCMan.Services;
 /// </summary>
 public sealed class DiagnosticsService : IDiagnosticsService
 {
+    private static readonly HashSet<string> AllowedElevatedCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sfc /scannow",
+        "DISM /Online /Cleanup-Image /RestoreHealth"
+    };
+
+    public static bool IsAllowedElevatedCommand(string? command) =>
+        !string.IsNullOrWhiteSpace(command) && AllowedElevatedCommands.Contains(command.Trim());
+
     public void LaunchElevatedCommand(string command)
     {
+        if (!IsAllowedElevatedCommand(command))
+        {
+            return;
+        }
+
         try
         {
             Process.Start(new ProcessStartInfo
             {
                 FileName = "cmd.exe",
-                Arguments = $"/k {command}",
+                Arguments = $"/k {command.Trim()}",
                 UseShellExecute = true,
                 Verb = "runas"
             });

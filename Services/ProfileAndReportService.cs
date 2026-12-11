@@ -20,17 +20,24 @@ public sealed class ProfileAndReportService : IProfileAndReportService
     public ProfileAndReportService(IOptimizationService optimization)
     {
         _optimization = optimization;
-        Directory.CreateDirectory(AppDataDir);
+        if (!DiagnosticLogHelper.HasSymlinkOrJunctionInPath(AppDataDir))
+        {
+            Directory.CreateDirectory(AppDataDir);
+        }
     }
+
+    private static string WriteAtomicUtf8Text(string targetPath, string content)
+        => DiagnosticLogHelper.WriteAtomicUtf8Text(targetPath, content, Encoding.UTF8);
 
     public IReadOnlyList<ProfilePreset> LoadProfiles()
     {
         string path = Path.Combine(AppDataDir, "profiles.json");
-        if (File.Exists(path))
+        if (File.Exists(path) && !DiagnosticLogHelper.HasSymlinkOrJunctionInPath(path))
         {
             try
             {
-                var loaded = JsonSerializer.Deserialize<List<ProfilePreset>>(File.ReadAllText(path));
+                string json = DiagnosticLogHelper.ReadSafeTextFile(path, maxBytes: 1024 * 1024);
+                var loaded = JsonSerializer.Deserialize<List<ProfilePreset>>(json);
                 if (loaded is { Count: > 0 })
                 {
                     return loaded;
@@ -50,7 +57,14 @@ public sealed class ProfileAndReportService : IProfileAndReportService
             new("Turbo Max", 100, 100, false, false)
         };
 
-        File.WriteAllText(path, JsonSerializer.Serialize(defaults, new JsonSerializerOptions { WriteIndented = true }));
+        try
+        {
+            WriteAtomicUtf8Text(path, JsonSerializer.Serialize(defaults, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Keep safe defaults in memory if profile directory is a symlink/junction.
+        }
         return defaults;
     }
 
@@ -68,6 +82,10 @@ public sealed class ProfileAndReportService : IProfileAndReportService
     public async Task<string> BackupPowerPlanAsync(CancellationToken cancellationToken = default)
     {
         string backupPath = Path.Combine(AppDataDir, "backup.pow");
+        if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(backupPath))
+        {
+            return "Backup aborted: unsafe symlink/junction path.";
+        }
         using var p = Process.Start(new ProcessStartInfo
         {
             FileName = "powercfg.exe",
@@ -76,12 +94,13 @@ public sealed class ProfileAndReportService : IProfileAndReportService
             CreateNoWindow = true
         });
         if (p is not null) await p.WaitForExitAsync(cancellationToken);
-        return File.Exists(backupPath) ? $"Backed up power plan to {backupPath}" : "Backup failed.";
+        return File.Exists(backupPath) ? DiagnosticLogHelper.SanitizeLogText($"Backed up power plan to {backupPath}") : "Backup failed.";
     }
 
     public async Task<string> RestorePowerPlanAsync(CancellationToken cancellationToken = default)
     {
         string backupPath = Path.Combine(AppDataDir, "backup.pow");
+        if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(backupPath)) return "Restore aborted: unsafe symlink/junction path.";
         if (!File.Exists(backupPath)) return "No backup.pow found. Run Backup first.";
         using var p = Process.Start(new ProcessStartInfo
         {
@@ -143,16 +162,15 @@ public sealed class ProfileAndReportService : IProfileAndReportService
         string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"PCMan_Report_{DateTime.Now:yyyyMMdd_HHmmss}.html");
         string html = BuildDarkHtmlReport(specs, snap, healthScore);
 
-        await File.WriteAllTextAsync(path, html, Encoding.UTF8, cancellationToken);
-        Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
-        return path;
+        string safePath = await Task.Run(() => WriteAtomicUtf8Text(path, html), cancellationToken);
+        Process.Start(new ProcessStartInfo { FileName = safePath, UseShellExecute = true });
+        return safePath;
     }
 
     public async Task<string> ExportJsonInventoryAsync(SystemSpecs specs, HardwareSnapshot snap, CancellationToken cancellationToken = default)
     {
         string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"PCMan_Inventory_{DateTime.Now:yyyyMMdd_HHmmss}.json");
         string json = BuildSanitizedJsonInventory(specs, snap);
-        await File.WriteAllTextAsync(path, json, Encoding.UTF8, cancellationToken);
-        return path;
+        return await Task.Run(() => WriteAtomicUtf8Text(path, json), cancellationToken);
     }
 }

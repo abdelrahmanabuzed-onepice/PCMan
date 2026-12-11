@@ -42,7 +42,7 @@ public sealed class NetworkService : INetworkService
             }
             catch (Exception ex)
             {
-                results.Add(new PingResultItem(host, -1, ex.Message));
+                results.Add(new PingResultItem(host, -1, PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(ex.Message)));
             }
         }
 
@@ -137,10 +137,15 @@ public sealed class NetworkService : INetworkService
             return "No active network adapter found.";
         }
 
-        string safeName = up.Name.Replace("\"", string.Empty);
+        string safeName = SanitizeInterfaceName(up.Name);
+        if (string.IsNullOrWhiteSpace(safeName))
+        {
+            return "Active network adapter has an invalid interface name.";
+        }
+
         if (string.IsNullOrWhiteSpace(primaryIp))
         {
-            return await RunNetCmdAsync("netsh.exe", $"interface ipv4 set dns name=\"{safeName}\" source=dhcp", cancellationToken);
+            return await RunNetCmdArgsAsync("netsh.exe", cancellationToken, "interface", "ipv4", "set", "dns", $"name={safeName}", "source=dhcp");
         }
 
         if (!IPAddress.TryParse(primaryIp.Trim(), out IPAddress? pIp) || pIp.AddressFamily != AddressFamily.InterNetwork)
@@ -149,12 +154,12 @@ public sealed class NetworkService : INetworkService
         }
 
         string cleanPrimary = pIp.ToString();
-        string r1 = await RunNetCmdAsync("netsh.exe", $"interface ipv4 set dns name=\"{safeName}\" static {cleanPrimary} primary", cancellationToken);
+        string r1 = await RunNetCmdArgsAsync("netsh.exe", cancellationToken, "interface", "ipv4", "set", "dns", $"name={safeName}", "static", cleanPrimary, "primary");
         if (!string.IsNullOrWhiteSpace(secondaryIp) &&
             IPAddress.TryParse(secondaryIp.Trim(), out IPAddress? sIp) &&
             sIp.AddressFamily == AddressFamily.InterNetwork)
         {
-            await RunNetCmdAsync("netsh.exe", $"interface ipv4 add dns name=\"{safeName}\" {sIp} index=2", cancellationToken);
+            await RunNetCmdArgsAsync("netsh.exe", cancellationToken, "interface", "ipv4", "add", "dns", $"name={safeName}", sIp.ToString(), "index=2");
         }
 
         return $"Applied DNS {cleanPrimary} on '{safeName}'. {r1}".Trim();
@@ -209,6 +214,49 @@ public sealed class NetworkService : INetworkService
                 n.NetworkInterfaceType != NetworkInterfaceType.Tunnel);
     }
 
+    public static string SanitizeInterfaceName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return string.Empty;
+        }
+
+        var chars = name
+            .Where(c => !char.IsControl(c) && c is not ('"' or '\'' or '&' or '|' or ';' or '<' or '>' or '%' or '\\'))
+            .ToArray();
+        return new string(chars).Trim();
+    }
+
+    private static async Task<string> RunNetCmdArgsAsync(string exe, CancellationToken ct, params string[] args)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = exe,
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            foreach (string arg in args)
+            {
+                psi.ArgumentList.Add(arg);
+            }
+
+            using var p = new Process { StartInfo = psi };
+            p.Start();
+            string output = await p.StandardOutput.ReadToEndAsync(ct);
+            await p.WaitForExitAsync(ct);
+            return string.IsNullOrWhiteSpace(output)
+                ? $"{exe} {string.Join(' ', args)} completed."
+                : PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(output.Trim());
+        }
+        catch (Exception ex)
+        {
+            return $"Command failed: {PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
+        }
+    }
+
     private static async Task<string> RunNetCmdAsync(string exe, string args, CancellationToken ct)
     {
         try
@@ -227,11 +275,13 @@ public sealed class NetworkService : INetworkService
             p.Start();
             string output = await p.StandardOutput.ReadToEndAsync(ct);
             await p.WaitForExitAsync(ct);
-            return string.IsNullOrWhiteSpace(output) ? $"{exe} {args} completed." : output.Trim();
+            return string.IsNullOrWhiteSpace(output)
+                ? $"{exe} {args} completed."
+                : PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(output.Trim());
         }
         catch (Exception ex)
         {
-            return $"Command failed: {ex.Message}";
+            return $"Command failed: {PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
         }
     }
 }

@@ -40,10 +40,25 @@ public sealed class TelemetryRecorderService : ITelemetryRecorderService
                 return CurrentFilePath;
             }
 
+            if (string.IsNullOrWhiteSpace(_logsDirectory) || _logsDirectory.Any(char.IsControl)
+                || DiagnosticLogHelper.HasSymlinkOrJunctionInPath(_logsDirectory))
+            {
+                throw new UnauthorizedAccessException(
+                    DiagnosticLogHelper.SanitizeLogText($"Refused unsafe symlink/junction telemetry log directory: '{_logsDirectory}'"));
+            }
+
             Directory.CreateDirectory(_logsDirectory);
+            if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(_logsDirectory))
+            {
+                throw new UnauthorizedAccessException(
+                    DiagnosticLogHelper.SanitizeLogText($"Refused unsafe symlink/junction telemetry log directory: '{_logsDirectory}'"));
+            }
+
             string fileName = $"telemetry_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
-            string fullPath = Path.Combine(_logsDirectory, fileName);
-            File.WriteAllText(fullPath, CsvHeader + Environment.NewLine, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            string fullPath = DiagnosticLogHelper.WriteAtomicUtf8Text(
+                Path.Combine(_logsDirectory, fileName),
+                CsvHeader + Environment.NewLine,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
             CurrentFilePath = fullPath;
             RecordedSamples = 0;
@@ -64,6 +79,12 @@ public sealed class TelemetryRecorderService : ITelemetryRecorderService
 
             try
             {
+                if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(CurrentFilePath))
+                {
+                    LastError = DiagnosticLogHelper.SanitizeLogText(
+                        $"Refused append to symlink/junction CSV path: '{CurrentFilePath}'");
+                    return;
+                }
                 string row = FormatCsvRow(DateTime.Now, snapshot, healthScore);
                 File.AppendAllText(CurrentFilePath, row + Environment.NewLine, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                 RecordedSamples++;

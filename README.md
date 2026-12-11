@@ -8,11 +8,13 @@
 
 ## Download Pre-Built Releases
 
-Grab ready-to-run binaries from **[GitHub Releases (v2.29.0)](https://github.com/abdelrahmanabuzed-onepice/PCMan/releases/latest)**:
+The latest published binaries are the **[v1.25.0 release](https://github.com/abdelrahmanabuzed-onepice/PCMan/releases/latest)** (published 2026-12-03):
 
-- **Windows Standalone (`win-x64`, self-contained, no runtime needed):** `PCMan_v2.29.0_Standalone_win-x64.exe`
-- **Windows Lite (`win-x64`, requires .NET 8 Desktop Runtime):** `PCMan_v2.29.0_Lite_win-x64.exe`
+- **Windows Standalone (`win-x64`, self-contained, no runtime needed):** `PCMan_v1.25.0_Standalone_win-x64.exe`
+- **Windows Lite (`win-x64`, requires .NET 8 Desktop Runtime):** `PCMan_v1.25.0_Lite_win-x64.exe`
 - **Linux Standalone (`linux-x64`, Avalonia UI):** `PCMan_v1.24.2_Standalone_linux-x64`
+
+> **Version note:** the source in this repo is at `2.30.0` (`PCMan.csproj`), so the published binaries are older than the current source. Build from source with the commands below to run `2.30.0`.
 
 > **Note:** On Windows, launching `PCMan` requests Administrator privileges (`requireAdministrator` in `app.manifest`) so `LibreHardwareMonitorLib` and WMI/power-plan controls can read hardware sensors and manage cooling profiles.
 
@@ -38,10 +40,10 @@ Grab ready-to-run binaries from **[GitHub Releases (v2.29.0)](https://github.com
 dotnet restore PCMan.sln
 dotnet build PCMan.sln --no-restore -c Release
 dotnet test PCMan.sln --no-build -c Release
-.\Scripts\Publish-To-Desktop.ps1 -Version "2.29.0" -DualRelease
+.\Scripts\Publish-To-Desktop.ps1 -Version "2.30.0" -DualRelease
 ```
 
-### Linux (`Avalonia UI` — [PCMan.Linux v1.24.2](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux))
+### Linux (`Avalonia UI` — [PCMan.Linux v2.29.0](https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux))
 ```bash
 git clone https://github.com/abdelrahmanabuzed-onepice/PCMan.Linux.git
 cd PCMan.Linux

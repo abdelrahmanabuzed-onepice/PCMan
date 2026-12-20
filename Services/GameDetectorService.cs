@@ -29,12 +29,37 @@ public sealed class GameDetectorService : IGameDetectorService
         ["cod"] = "Call of Duty"
     };
 
+    private const int DefaultScanCooldownMs = 4500;
+    private readonly object _cacheLock = new();
+    private readonly int _scanCooldownMs;
+    private long _lastScanTicks;
+    private bool _hasCachedScan;
+    private string? _cachedGameName;
+
+    public GameDetectorService(int scanCooldownMs = DefaultScanCooldownMs)
+    {
+        _scanCooldownMs = Math.Max(0, scanCooldownMs);
+    }
+
     public string? DetectRunningGameName(IEnumerable<string>? extraProcessNames = null)
     {
         HashSet<string>? extras = extraProcessNames is null
             ? null
             : new HashSet<string>(extraProcessNames, StringComparer.OrdinalIgnoreCase);
 
+        if (extras is null && _scanCooldownMs > 0)
+        {
+            lock (_cacheLock)
+            {
+                long now = Environment.TickCount64;
+                if (_hasCachedScan && now - _lastScanTicks < _scanCooldownMs)
+                {
+                    return _cachedGameName;
+                }
+            }
+        }
+
+        string? detected = null;
         foreach (Process proc in Process.GetProcesses())
         {
             try
@@ -42,12 +67,14 @@ public sealed class GameDetectorService : IGameDetectorService
                 string name = proc.ProcessName;
                 if (KnownGameExecutables.TryGetValue(name, out string? friendly))
                 {
-                    return friendly;
+                    detected = friendly;
+                    break;
                 }
 
                 if (extras is not null && extras.Contains(name))
                 {
-                    return name;
+                    detected = name;
+                    break;
                 }
             }
             catch
@@ -60,6 +87,16 @@ public sealed class GameDetectorService : IGameDetectorService
             }
         }
 
-        return null;
+        if (extras is null && _scanCooldownMs > 0)
+        {
+            lock (_cacheLock)
+            {
+                _cachedGameName = detected;
+                _lastScanTicks = Environment.TickCount64;
+                _hasCachedScan = true;
+            }
+        }
+
+        return detected;
     }
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using PCMan.Helpers;
 using PCMan.Interfaces;
@@ -48,12 +49,16 @@ public sealed class BenchmarkService : IBenchmarkService
             double p95 = Math.Round(times[(int)(times.Count * 0.95)], 2);
             double spike = Math.Round(times[^1], 2);
 
-            // 2. RAM allocation & copy speed micro-benchmark (128 MB)
-            const int bytesCount = 128 * 1024 * 1024;
-            var src = new byte[bytesCount];
-            var dst = new byte[bytesCount];
+            // 2. RAM copy speed micro-benchmark (128 MB total transferred via 16 MB buffers x 8 passes to avoid 256 MB LOH spike)
+            const int chunkBytes = 16 * 1024 * 1024;
+            const int passes = 8;
+            var src = new byte[chunkBytes];
+            var dst = new byte[chunkBytes];
             sw.Restart();
-            Buffer.BlockCopy(src, 0, dst, 0, bytesCount);
+            for (int p = 0; p < passes; p++)
+            {
+                Buffer.BlockCopy(src, 0, dst, 0, chunkBytes);
+            }
             sw.Stop();
             double ramSpeed = sw.Elapsed.TotalSeconds > 0
                 ? Math.Round(128.0 / sw.Elapsed.TotalSeconds, 0)
@@ -68,10 +73,18 @@ public sealed class BenchmarkService : IBenchmarkService
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "PCMan",
                     "Logs");
-                Directory.CreateDirectory(logDir);
-                File.AppendAllText(
-                    Path.Combine(logDir, "benchmarks.csv"),
-                    $"{DateTime.Now:O},{avg},{p95},{spike},{ramSpeed},{tempBefore},{tempAfter},{score}{Environment.NewLine}");
+                if (!DiagnosticLogHelper.HasSymlinkOrJunctionInPath(logDir))
+                {
+                    Directory.CreateDirectory(logDir);
+                    string csvPath = Path.Combine(logDir, "benchmarks.csv");
+                    if (!DiagnosticLogHelper.HasSymlinkOrJunctionInPath(csvPath))
+                    {
+                        string row = string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"{DateTime.Now:O},{avg:0.00},{p95:0.00},{spike:0.00},{ramSpeed:0},{tempBefore:0.0},{tempAfter:0.0},{score}{Environment.NewLine}");
+                        File.AppendAllText(csvPath, row);
+                    }
+                }
             }
             catch
             {

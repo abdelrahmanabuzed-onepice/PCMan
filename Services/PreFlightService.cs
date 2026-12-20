@@ -96,6 +96,39 @@ public sealed class PreFlightService : IPreFlightService
 
     private static bool EnsureWmiRunning()
     {
+        if (IsWmiServiceRunning())
+        {
+            return true;
+        }
+
+        try
+        {
+            using var startSc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "sc.exe",
+                Arguments = "start winmgmt",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            if (startSc is not null)
+            {
+                _ = startSc.StandardOutput.ReadToEnd();
+                _ = startSc.StandardError.ReadToEnd();
+                startSc.WaitForExit(3000);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+
+        return IsWmiServiceRunning();
+    }
+
+    private static bool IsWmiServiceRunning()
+    {
         try
         {
             using var sc = Process.Start(new ProcessStartInfo
@@ -103,6 +136,7 @@ public sealed class PreFlightService : IPreFlightService
                 FileName = "sc.exe",
                 Arguments = "query winmgmt",
                 RedirectStandardOutput = true,
+                RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true
             });
@@ -113,22 +147,9 @@ public sealed class PreFlightService : IPreFlightService
             }
 
             string output = sc.StandardOutput.ReadToEnd();
+            _ = sc.StandardError.ReadToEnd();
             sc.WaitForExit(3000);
-
-            if (output.Contains("RUNNING", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            using var startSc = Process.Start(new ProcessStartInfo
-            {
-                FileName = "sc.exe",
-                Arguments = "start winmgmt",
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
-            startSc?.WaitForExit(3000);
-            return true;
+            return output.Contains("RUNNING", StringComparison.OrdinalIgnoreCase);
         }
         catch
         {

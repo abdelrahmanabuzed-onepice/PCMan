@@ -92,12 +92,15 @@ public sealed class UpdateService : IUpdateService
         double ramDelta = Math.Round(before.RamUsedGb - after.RamUsedGb, 2);
         double tempDelta = Math.Round(before.CpuTempCelsius - after.CpuTempCelsius, 1);
 
-        string ramText = ramDelta >= 0
+        string ramText = ramDelta > 0
             ? string.Create(CultureInfo.InvariantCulture, $"RAM: {before.RamUsedGb:0.0} -> {after.RamUsedGb:0.0} GB (-{ramDelta:0.00} GB)")
-            : string.Create(CultureInfo.InvariantCulture, $"RAM: {before.RamUsedGb:0.0} -> {after.RamUsedGb:0.0} GB");
+            : ramDelta == 0
+                ? string.Create(CultureInfo.InvariantCulture, $"RAM: {before.RamUsedGb:0.0} -> {after.RamUsedGb:0.0} GB (0.00 GB)")
+                : string.Create(CultureInfo.InvariantCulture, $"RAM: {before.RamUsedGb:0.0} -> {after.RamUsedGb:0.0} GB");
 
+        string tempSign = tempDelta > 0 ? "-" : tempDelta < 0 ? "+" : string.Empty;
         string tempText = before.CpuTempCelsius > 0 && after.CpuTempCelsius > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"Temp: {before.CpuTempCelsius:0.0} -> {after.CpuTempCelsius:0.0}°C ({(tempDelta >= 0 ? "-" : "+")}{Math.Abs(tempDelta):0.0}°C)")
+            ? string.Create(CultureInfo.InvariantCulture, $"Temp: {before.CpuTempCelsius:0.0} -> {after.CpuTempCelsius:0.0}°C ({tempSign}{Math.Abs(tempDelta):0.0}°C)")
             : "Temp: N/A";
 
         return new OptimizationDiffSummary(

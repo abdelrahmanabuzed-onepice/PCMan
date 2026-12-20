@@ -155,7 +155,26 @@
                                             <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding DeviceName}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock FontSize="10" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding DriverVersion}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding DriverDateDisplay}" />
+                                        <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                                            <Border
+                                                Margin="0,0,6,0"
+                                                Padding="5,1"
+                                                Background="#33F59E0B"
+                                                CornerRadius="4">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAged}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock FontSize="9" FontWeight="Bold" Foreground="#F59E0B" Text="&gt;2Y" />
+                                            </Border>
+                                            <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppAccentBrush}" Text="{Binding DriverDateDisplay}" />
+                                        </StackPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -204,18 +223,36 @@
                     <ItemsControl ItemsSource="{Binding StartupEntries}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Margin="0,0,0,8">
+                                <Grid Margin="0,0,0,8" ToolTip="{Binding RiskReason}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="72" />
+                                        <ColumnDefinition Width="125" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" Text="{Binding Name}" />
                                         <TextBlock FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Command}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Location}" />
-                                    <ui:Button Grid.Column="2" Appearance="Danger" Command="{Binding DataContext.RemoveStartupItemCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Remove" />
+                                    <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="7,2" CornerRadius="4" Background="#162235">
+                                        <TextBlock FontSize="10" FontWeight="Bold" Text="{Binding RiskLevel}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#22C55E" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding RiskLevel}" Value="High">
+                                                            <Setter Property="Foreground" Value="#EF4444" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding RiskLevel}" Value="Medium">
+                                                            <Setter Property="Foreground" Value="#F59E0B" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" Text="{Binding Location}" />
+                                    <ui:Button Grid.Column="3" Appearance="Danger" Command="{Binding DataContext.RemoveStartupItemCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Remove" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

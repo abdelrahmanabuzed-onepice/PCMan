@@ -74,6 +74,12 @@ public sealed class PerformanceService : IPerformanceService
             }
 
             string name = proc.ProcessName;
+            if (proc.MainWindowHandle != IntPtr.Zero && proc.CloseMainWindow() && proc.WaitForExit(750))
+            {
+                message = $"Closed {name} (PID {pid}).";
+                return true;
+            }
+
             proc.Kill(entireProcessTree: true);
             message = $"Terminated {name} (PID {pid}).";
             return true;
@@ -112,6 +118,12 @@ public sealed class PerformanceService : IPerformanceService
         try
         {
             using Process proc = Process.GetProcessById(pid);
+            if (DiagnosticLogHelper.IsProtectedProcess(proc.ProcessName, pid, Environment.ProcessId))
+            {
+                message = $"Protected process '{proc.ProcessName}' cannot be trimmed.";
+                return false;
+            }
+
             bool ok = SetProcessWorkingSetSize(proc.Handle, (nint)(-1), (nint)(-1));
             message = ok ? $"Trimmed working set for {proc.ProcessName}." : "Trim failed.";
             return ok;
@@ -182,33 +194,23 @@ public sealed class PerformanceService : IPerformanceService
 
     private static async Task<string> RunPowerCfgAsync(string arguments, CancellationToken ct)
     {
-        try
+        var psi = new ProcessStartInfo
         {
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "powercfg.exe",
-                    Arguments = arguments,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
+            FileName = "powercfg.exe",
+            Arguments = arguments,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
 
-            process.Start();
-            string stdout = await process.StandardOutput.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct);
-            return process.ExitCode == 0 ? stdout : $"Invalid: exit code {process.ExitCode}";
-        }
-        catch (OperationCanceledException)
+        (int exitCode, string stdOut, string stdErr) = await OptimizationService.ExecuteProcessWithTimeoutAsync(psi, ct);
+        if (exitCode == 0)
         {
-            throw;
+            return stdOut;
         }
-        catch (Exception ex)
-        {
-            return $"Invalid: {ex.Message}";
-        }
+
+        string detail = string.IsNullOrWhiteSpace(stdErr) ? $"exit code {exitCode}" : stdErr.Trim();
+        return $"Invalid: {DiagnosticLogHelper.SanitizeLogText(detail)}";
     }
 }

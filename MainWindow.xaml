@@ -64,7 +64,7 @@
                                 FontSize="10"
                                 FontWeight="Bold"
                                 Foreground="{DynamicResource AppAccentBrush}"
-                                Text="CRYO PRO • ADMIN" />
+                                Text="{Binding StatusBadge}" />
                         </Border>
                         <ui:Button
                             Margin="0,0,6,0"
@@ -120,7 +120,7 @@
                         <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Wifi124" /></ui:NavigationViewItem.Icon>
                     </ui:NavigationViewItem>
                     <ui:NavigationViewItem Content="System Hub" TargetPageType="{x:Type views:SystemHubPage}">
-                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="HardDrive24" /></ui:NavigationViewItem.Icon>
+                        <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Database24" /></ui:NavigationViewItem.Icon>
                     </ui:NavigationViewItem>
                     <ui:NavigationViewItem Content="Log Scanner" TargetPageType="{x:Type views:AiStudioPage}">
                         <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="DocumentSearch24" /></ui:NavigationViewItem.Icon>

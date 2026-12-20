@@ -1,13 +1,15 @@
 <#
 .SYNOPSIS
-    Publishes PCMan as a single-file win-x64 .exe into Desktop\PCMan\v<Version>.
-    Use -DualRelease to build both Lite (~7 MB) and Standalone (~72 MB) for GitHub Releases.
+    Publishes PCMan as a single-file win-x64 .exe into -OutputDirectory (defaults to Desktop\PCMan\v<Version>).
+    Use -DualRelease to build both Lite (~10 MB) and Standalone (~72 MB) for GitHub Releases.
+    Does not modify PCMan.csproj unless -UpdateProjectVersion is explicitly specified.
 #>
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$Version,
+    [string]$Version = "",
+    [string]$OutputDirectory = "",
     [switch]$SelfContained,
-    [switch]$DualRelease
+    [switch]$DualRelease,
+    [switch]$UpdateProjectVersion
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,15 +21,29 @@ if (-not (Test-Path $dotnetExe)) { $dotnetExe = "dotnet" }
 
 $csprojPath = Join-Path $ProjectRoot "PCMan.csproj"
 $csprojText = [System.IO.File]::ReadAllText($csprojPath)
-$csprojText = $csprojText -replace '<Version>[^<]+</Version>', "<Version>$Version</Version>"
-$csprojText = $csprojText -replace '<AssemblyVersion>[^<]+</AssemblyVersion>', "<AssemblyVersion>$Version.0</AssemblyVersion>"
-$csprojText = $csprojText -replace '<FileVersion>[^<]+</FileVersion>', "<FileVersion>$Version.0</FileVersion>"
-$csprojText = $csprojText.TrimEnd() + "`r`n"
-$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-[System.IO.File]::WriteAllText($csprojPath, $csprojText, $utf8NoBom)
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    if ($csprojText -match '<Version>([^<]+)</Version>') {
+        $Version = $Matches[1].Trim()
+    } else {
+        $Version = "2.31.0"
+    }
+}
 
-$desktopBase = Join-Path ([Environment]::GetFolderPath("Desktop")) "PCMan"
-$versionFolder = Join-Path $desktopBase "v$Version"
+if ($UpdateProjectVersion) {
+    $csprojText = $csprojText -replace '<Version>[^<]+</Version>', "<Version>$Version</Version>"
+    $csprojText = $csprojText -replace '<AssemblyVersion>[^<]+</AssemblyVersion>', "<AssemblyVersion>$Version.0</AssemblyVersion>"
+    $csprojText = $csprojText -replace '<FileVersion>[^<]+</FileVersion>', "<FileVersion>$Version.0</FileVersion>"
+    $csprojText = $csprojText.TrimEnd() + "`r`n"
+    $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+    [System.IO.File]::WriteAllText($csprojPath, $csprojText, $utf8NoBom)
+}
+
+if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+    $desktopBase = Join-Path ([Environment]::GetFolderPath("Desktop")) "PCMan"
+    $versionFolder = Join-Path $desktopBase "v$Version"
+} else {
+    $versionFolder = $OutputDirectory
+}
 
 function Invoke-PublishVariant {
     param([bool]$IsSelfContained, [string]$Suffix)

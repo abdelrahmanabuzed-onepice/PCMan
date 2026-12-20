@@ -91,6 +91,21 @@ Start-Sleep -Seconds 2
 $t2 = Get-LiveTelemetry
 Write-Host "[Phase 2 - RAM Flush]  Trimmed $flushedCount processes | FreeRAM now: $($t2.FreeRamGB) GB (Delta: $([math]::Round($t2.FreeRamGB - $t1.FreeRamGB, 2)) GB)"
 
+# Capture pre-test AC processor indices so end-of-benchmark restore preserves the user's real scheme settings
+function Get-PowerAcIndex {
+    param([string]$SettingGuid, [int]$Fallback)
+    $raw = (& powercfg /query SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 $SettingGuid 2>$null | Out-String)
+    $matchesHex = [regex]::Matches($raw, '0x([0-9a-fA-F]+)')
+    if ($matchesHex.Count -ge 2) {
+        $ac = [Convert]::ToInt32($matchesHex[$matchesHex.Count - 2].Groups[1].Value, 16)
+        if ($ac -ge 0 -and $ac -le 100) { return $ac }
+    }
+    return $Fallback
+}
+$origMinAc = Get-PowerAcIndex -SettingGuid "893dee8e-2bef-41e0-89c6-b55d0929964c" -Fallback 5
+$origMaxAc = Get-PowerAcIndex -SettingGuid "bc5038f7-23e0-4960-96da-33abaf5935ec" -Fallback 100
+$origCoreAc = Get-PowerAcIndex -SettingGuid "0cc5b647-c1df-4637-891a-dec35c318583" -Fallback 10
+
 # Phase 3: Dynamic CPU Cap Test (powercfg)
 $capApplied = $false
 powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 bc5038f7-23e0-4960-96da-33abaf5935ec 80 2>$null
@@ -124,11 +139,11 @@ while ((Get-Date) -lt $endTime) {
     Start-Sleep -Seconds 3
 }
 
-# Restore Balanced defaults at end of benchmark
+# Restore pre-benchmark processor indices at end of benchmark
 if ($capApplied) {
-    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 893dee8e-2bef-41e0-89c6-b55d0929964c 5 2>$null
-    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 bc5038f7-23e0-4960-96da-33abaf5935ec 100 2>$null
-    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 10 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 893dee8e-2bef-41e0-89c6-b55d0929964c $origMinAc 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 bc5038f7-23e0-4960-96da-33abaf5935ec $origMaxAc 2>$null
+    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 $origCoreAc 2>$null
     powercfg /setactive SCHEME_CURRENT 2>$null
 }
 

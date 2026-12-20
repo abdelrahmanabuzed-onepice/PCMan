@@ -10,11 +10,11 @@ PORT = 8787
 TOKEN = sys.argv[1] if len(sys.argv) > 1 else secrets.token_hex(8)
 _DESKTOP_ROOT = os.path.join(os.path.expanduser("~"), "Desktop", "PCMan")
 FILES = {
-    "PCMan_v1.24.2_Standalone_win-x64.exe": os.path.join(
-        _DESKTOP_ROOT, "v1.24.2", "PCMan_v1.24.2_Standalone_win-x64.exe"
+    "PCMan_v2.31.0_Standalone_win-x64.exe": os.path.join(
+        _DESKTOP_ROOT, "v2.31.0", "PCMan_v2.31.0_Standalone_win-x64.exe"
     ),
-    "PCMan_v1.24.2_Standalone_linux-x64": os.path.join(
-        _DESKTOP_ROOT, "v1.24.2-Linux", "PCMan_v1.24.2_Standalone_linux-x64"
+    "PCMan_v2.31.0_Lite_win-x64.exe": os.path.join(
+        _DESKTOP_ROOT, "v2.31.0", "PCMan_v2.31.0_Lite_win-x64.exe"
     ),
 }
 
@@ -25,7 +25,7 @@ def _is_symlink_or_reparse(path: str) -> bool:
             return True
         st = os.lstat(path)
     except OSError:
-        return False
+        return True
     if stat.S_ISLNK(getattr(st, "st_mode", 0)):
         return True
     attrs = getattr(st, "st_file_attributes", 0)
@@ -79,6 +79,7 @@ class PrivateShareHandler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(b"Not found")
             return
 
+        headers_sent = False
         try:
             size = os.path.getsize(target)
             with open(target, "rb") as f:
@@ -89,15 +90,17 @@ class PrivateShareHandler(http.server.BaseHTTPRequestHandler):
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
                 self.send_header("Content-Length", str(size))
                 self.end_headers()
+                headers_sent = True
                 if send_body:
                     while chunk := f.read(1024 * 256):
                         self.wfile.write(chunk)
         except OSError:
-            self.send_response(500)
-            self._send_security_headers()
-            self.end_headers()
-            if send_body:
-                self.wfile.write(b"Read error")
+            if not headers_sent:
+                self.send_response(500)
+                self._send_security_headers()
+                self.end_headers()
+                if send_body:
+                    self.wfile.write(b"Read error")
 
     def log_message(self, format, *args):
         pass

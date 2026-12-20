@@ -177,6 +177,7 @@ public sealed class ViewModelAndModelTests
         public Task<bool> SetGamingStabilityModeAsync(bool enable, CancellationToken cancellationToken = default) => Task.FromResult(true);
         public Task<bool> SetSilentCoolModeAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
         public Task<bool> SetActiveCoolDownModeAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<bool> RestoreCpuCapAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
         public Task<(bool Success, string Message)> TrySetBiosFanAlwaysOnAsync(bool enable, CancellationToken cancellationToken = default) => Task.FromResult((false, "N/A"));
 
         public Task<double> FlushRamAsync(CancellationToken cancellationToken = default)

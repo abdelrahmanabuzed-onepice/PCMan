@@ -23,16 +23,11 @@ public sealed class ProToolsService : IProToolsService
     ];
 
     public IReadOnlyList<WindowsServiceItem> GetManagedServices()
-    {
-        var list = new List<WindowsServiceItem>();
-        foreach (var (name, display) in ManagedServiceNames)
-        {
-            string status = QueryServiceStatus(name);
-            list.Add(new WindowsServiceItem(name, display, status));
-        }
-
-        return list;
-    }
+        => ManagedServiceNames
+            .AsParallel()
+            .AsOrdered()
+            .Select(svc => new WindowsServiceItem(svc.Name, svc.Display, QueryServiceStatus(svc.Name)))
+            .ToList();
 
     public bool TryToggleService(string serviceName, out string message)
     {
@@ -49,7 +44,9 @@ public sealed class ProToolsService : IProToolsService
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "sc.exe",
+                FileName = ResolveSystemBinary("sc.exe"),
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
@@ -57,7 +54,32 @@ public sealed class ProToolsService : IProToolsService
             psi.ArgumentList.Add(safeName);
 
             using var p = Process.Start(psi);
-            p?.WaitForExit(5000);
+            if (p is null)
+            {
+                message = $"Failed to launch sc.exe for {safeName}.";
+                return false;
+            }
+
+            Task<string> outTask = p.StandardOutput.ReadToEndAsync();
+            Task<string> errTask = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(5000))
+            {
+                try { p.Kill(entireProcessTree: true); } catch { }
+                message = $"Service '{verb}' timed out for {safeName}.";
+                return false;
+            }
+
+            string stdOut = outTask.GetAwaiter().GetResult();
+            string stdErr = errTask.GetAwaiter().GetResult();
+            if (p.ExitCode != 0)
+            {
+                string detail = !string.IsNullOrWhiteSpace(stdErr) ? stdErr.Trim()
+                    : !string.IsNullOrWhiteSpace(stdOut) ? stdOut.Split('\n')[0].Trim()
+                    : $"exit code {p.ExitCode}";
+                message = DiagnosticLogHelper.SanitizeLogText($"Could not {verb} {safeName} ({detail}).");
+                return false;
+            }
+
             message = $"Sent '{verb}' to {safeName}.";
             return true;
         }
@@ -68,35 +90,59 @@ public sealed class ProToolsService : IProToolsService
         }
     }
 
-    public void ToggleDarkMode(bool dark)
+    public void ToggleDarkMode(bool dark) => _ = TryToggleDarkMode(dark, out _);
+
+    public bool TryToggleDarkMode(bool dark, out string message)
     {
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            if (key is null)
+            {
+                message = "Could not open Windows Personalize registry key.";
+                return false;
+            }
+
             int val = dark ? 0 : 1;
-            key?.SetValue("AppsUseLightTheme", val, RegistryValueKind.DWord);
-            key?.SetValue("SystemUsesLightTheme", val, RegistryValueKind.DWord);
+            key.SetValue("AppsUseLightTheme", val, RegistryValueKind.DWord);
+            key.SetValue("SystemUsesLightTheme", val, RegistryValueKind.DWord);
+            message = dark ? "Windows Dark Mode enabled." : "Windows Light Mode enabled.";
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore registry write failures (e.g., policy restrictions).
+            message = DiagnosticLogHelper.SanitizeLogText($"Could not update Dark Mode: {ex.Message}");
+            return false;
         }
     }
 
-    public void ToggleFileExtensions(bool show)
+    public void ToggleFileExtensions(bool show) => _ = TryToggleFileExtensions(show, out _);
+
+    public bool TryToggleFileExtensions(bool show, out string message)
     {
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
-            key?.SetValue("HideFileExt", show ? 0 : 1, RegistryValueKind.DWord);
+            if (key is null)
+            {
+                message = "Could not open Windows Explorer Advanced registry key.";
+                return false;
+            }
+
+            key.SetValue("HideFileExt", show ? 0 : 1, RegistryValueKind.DWord);
+            message = show ? "File extensions visible in Explorer." : "File extensions hidden in Explorer.";
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore registry write failures.
+            message = DiagnosticLogHelper.SanitizeLogText($"Could not update Explorer file extensions: {ex.Message}");
+            return false;
         }
     }
 
-    public void RestartExplorer()
+    public void RestartExplorer() => _ = TryRestartExplorer(out _);
+
+    public bool TryRestartExplorer(out string message)
     {
         foreach (Process p in Process.GetProcessesByName("explorer"))
         {
@@ -106,7 +152,7 @@ public sealed class ProToolsService : IProToolsService
             }
             catch
             {
-                // Ignore.
+                // Best-effort close of existing Explorer instances.
             }
             finally
             {
@@ -116,11 +162,22 @@ public sealed class ProToolsService : IProToolsService
 
         try
         {
-            Process.Start("explorer.exe");
+            string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string explorerPath = string.IsNullOrWhiteSpace(winDir) ? "explorer.exe" : Path.Combine(winDir, "explorer.exe");
+            using var started = Process.Start(new ProcessStartInfo(explorerPath) { UseShellExecute = false });
+            if (started is null)
+            {
+                message = "Failed to restart Windows Explorer.";
+                return false;
+            }
+
+            message = "Restarted Windows Explorer.";
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore shell restart failures.
+            message = DiagnosticLogHelper.SanitizeLogText($"Failed to restart Windows Explorer: {ex.Message}");
+            return false;
         }
     }
 
@@ -137,7 +194,7 @@ public sealed class ProToolsService : IProToolsService
             {
                 StartInfo = new ProcessStartInfo
                 {
-                    FileName = "netstat.exe",
+                    FileName = ResolveSystemBinary("netstat.exe"),
                     Arguments = "-ano -p tcp",
                     RedirectStandardOutput = true,
                     UseShellExecute = false,
@@ -241,6 +298,12 @@ public sealed class ProToolsService : IProToolsService
         return true;
     }
 
+    private static string ResolveSystemBinary(string exe)
+    {
+        string sysDir = Environment.SystemDirectory;
+        return string.IsNullOrWhiteSpace(sysDir) ? exe : Path.Combine(sysDir, exe);
+    }
+
     private static string QueryServiceStatus(string name)
     {
         if (!IsValidServiceName(name))
@@ -252,7 +315,7 @@ public sealed class ProToolsService : IProToolsService
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "sc.exe",
+                FileName = ResolveSystemBinary("sc.exe"),
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
                 CreateNoWindow = true

@@ -94,8 +94,9 @@ public partial class DiagnosticsViewModel : ObservableObject
         string path = System.IO.Path.Combine(desktop, $"PCMan_FullAudit_{DateTime.Now:yyyyMMdd_HHmmss}.md");
 
         string markdown = BuildMarkdownAuditBundle(specs, snap, errors, DateTime.Now);
-        await System.IO.File.WriteAllTextAsync(path, markdown, System.Text.Encoding.UTF8);
-        StatusMessage = $"Exported Markdown Audit Bundle: {path}";
+        string safePath = await Task.Run(
+            () => DiagnosticLogHelper.WriteAtomicUtf8Text(path, markdown, System.Text.Encoding.UTF8));
+        StatusMessage = $"Exported Markdown Audit Bundle: {safePath}";
     }
 
     public static string BuildMarkdownAuditBundle(

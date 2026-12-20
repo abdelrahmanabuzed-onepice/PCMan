@@ -91,23 +91,39 @@ public partial class SystemHubViewModel : ObservableObject
     [RelayCommand]
     private async Task ScanDriversAsync()
     {
-        if (_inspectorService is null) return;
-        StatusMessage = "Auditing GPU, Network, Audio & Storage drivers...";
-        var drivers = await _inspectorService.GetKeyDriversAsync();
-        KeyDrivers.Clear();
-        foreach (var d in drivers) KeyDrivers.Add(d);
-        int aged = drivers.Count(d => d.IsAged);
-        StatusMessage = $"Audited {drivers.Count} key driver(s) ({aged} older than 2 years).";
+        if (_inspectorService is null || IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            StatusMessage = "Auditing GPU, Network, Audio & Storage drivers...";
+            var drivers = await _inspectorService.GetKeyDriversAsync();
+            KeyDrivers.Clear();
+            foreach (var d in drivers) KeyDrivers.Add(d);
+            int aged = drivers.Count(d => d.IsAged);
+            StatusMessage = $"Audited {drivers.Count} key driver(s) ({aged} older than 2 years).";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
     private async Task ScanInstalledAppsAsync()
     {
-        if (_inspectorService is null) return;
-        StatusMessage = "Reading installed Windows programs...";
-        _allApps = (await _inspectorService.GetInstalledAppsAsync()).ToList();
-        ApplyAppFilter();
-        StatusMessage = $"Found {_allApps.Count} installed application(s).";
+        if (_inspectorService is null || IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            StatusMessage = "Reading installed Windows programs...";
+            _allApps = (await _inspectorService.GetInstalledAppsAsync()).ToList();
+            ApplyAppFilter();
+            StatusMessage = $"Found {_allApps.Count} installed application(s).";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -121,13 +137,21 @@ public partial class SystemHubViewModel : ObservableObject
     [RelayCommand]
     private async Task ScanDuplicatesAndInstallersAsync()
     {
-        if (_inspectorService is null) return;
-        StatusMessage = "Scanning Downloads for exact SHA-256 duplicates & old installers (>30d)...";
-        var found = await _inspectorService.ScanDownloadsCleanupAsync();
-        CleanupCandidates.Clear();
-        foreach (var f in found) CleanupCandidates.Add(f);
-        double totalMb = found.Sum(f => f.SizeMb);
-        StatusMessage = $"Found {found.Count} cleanup candidate(s) totaling {totalMb:0.0} MB.";
+        if (_inspectorService is null || IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            StatusMessage = "Scanning Downloads for exact SHA-256 duplicates & old installers (>30d)...";
+            var found = await _inspectorService.ScanDownloadsCleanupAsync();
+            CleanupCandidates.Clear();
+            foreach (var f in found) CleanupCandidates.Add(f);
+            double totalMb = found.Sum(f => f.SizeMb);
+            StatusMessage = $"Found {found.Count} cleanup candidate(s) totaling {totalMb:0.0} MB.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -155,11 +179,20 @@ public partial class SystemHubViewModel : ObservableObject
     [RelayCommand]
     private async Task ScanLargeFilesAsync()
     {
-        StatusMessage = "Scanning user folders for files > 100 MB...";
-        var files = await _storageService.FindLargeFilesAsync(100, 15);
-        LargeFiles.Clear();
-        foreach (var f in files) LargeFiles.Add(f);
-        StatusMessage = $"Found {LargeFiles.Count} large file(s).";
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            StatusMessage = "Scanning user folders for files > 100 MB...";
+            var files = await _storageService.FindLargeFilesAsync(100, 15);
+            LargeFiles.Clear();
+            foreach (var f in files) LargeFiles.Add(f);
+            StatusMessage = $"Found {LargeFiles.Count} large file(s).";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -173,8 +206,17 @@ public partial class SystemHubViewModel : ObservableObject
     [RelayCommand]
     private async Task CleanSystemCachesAsync()
     {
-        var (mb, count) = await _storageService.CleanUpdateAndShaderCachesAsync();
-        StatusMessage = $"Cleaned {count} update/shader/prefetch files ({mb:0.0} MB freed).";
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            var (mb, count) = await _storageService.CleanUpdateAndShaderCachesAsync();
+            StatusMessage = $"Cleaned {count} update/shader/prefetch files ({mb:0.0} MB freed).";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]

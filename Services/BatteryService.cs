@@ -96,28 +96,29 @@ public sealed class BatteryService : IBatteryService
     public async Task<string> GenerateBatteryReportAsync(CancellationToken cancellationToken = default)
     {
         string outDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCMan");
+        if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(outDir))
+        {
+            return "Battery report aborted: unsafe symlink/junction path.";
+        }
+
         Directory.CreateDirectory(outDir);
         string reportPath = Path.Combine(outDir, "battery-report.html");
-
-        using var proc = Process.Start(new ProcessStartInfo
+        if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(reportPath))
         {
-            FileName = "powercfg.exe",
-            Arguments = $"/batteryreport /output \"{reportPath}\"",
-            UseShellExecute = false,
-            CreateNoWindow = true
-        });
-
-        if (proc is not null)
-        {
-            await proc.WaitForExitAsync(cancellationToken);
+            return "Battery report aborted: unsafe symlink/junction path.";
         }
 
-        if (File.Exists(reportPath))
+        (int exitCode, _, string stdErr) = await OptimizationService.RunPowerCfgCommandAsync(
+            ["/batteryreport", "/output", reportPath],
+            cancellationToken);
+
+        if (exitCode == 0 && File.Exists(reportPath) && !DiagnosticLogHelper.HasSymlinkOrJunctionInPath(reportPath))
         {
             Process.Start(new ProcessStartInfo { FileName = reportPath, UseShellExecute = true });
-            return $"Opened battery report: {reportPath}";
+            return DiagnosticLogHelper.SanitizeLogText($"Opened battery report: {reportPath}");
         }
 
-        return "Battery report unavailable on this device.";
+        string detail = string.IsNullOrWhiteSpace(stdErr) ? $"exit code {exitCode}" : stdErr.Trim();
+        return DiagnosticLogHelper.SanitizeLogText($"Battery report unavailable on this device ({detail}).");
     }
 }

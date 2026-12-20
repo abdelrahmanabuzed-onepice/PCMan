@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -61,7 +63,7 @@ public sealed class NetworkService : INetworkService
         {
             return IPGlobalProperties.GetIPGlobalProperties()
                 .GetActiveTcpListeners()
-                .Select(ep => new ListeningPortItem(ep.Port, ep.Address.IsIPv6LinkLocal || ep.Address.ToString().StartsWith("127.") ? "Loopback" : "Any/LAN"))
+                .Select(ep => new ListeningPortItem(ep.Port, ClassifyListeningScope(ep.Address)))
                 .DistinctBy(p => p.Port)
                 .OrderBy(p => p.Port)
                 .Take(maxCount)
@@ -72,6 +74,11 @@ public sealed class NetworkService : INetworkService
             return Array.Empty<ListeningPortItem>();
         }
     }
+
+    internal static string ClassifyListeningScope(IPAddress address)
+        => IPAddress.IsLoopback(address) ? "Loopback"
+            : address.IsIPv6LinkLocal ? "Link-Local"
+            : "Any/LAN";
 
     public string GetActiveAdapterSummary()
     {
@@ -145,7 +152,8 @@ public sealed class NetworkService : INetworkService
 
         if (string.IsNullOrWhiteSpace(primaryIp))
         {
-            return await RunNetCmdArgsAsync("netsh.exe", cancellationToken, "interface", "ipv4", "set", "dns", $"name={safeName}", "source=dhcp");
+            (_, string dhcpMsg) = await RunNetCmdArgsCoreAsync("netsh.exe", cancellationToken, "interface", "ipv4", "set", "dns", $"name={safeName}", "source=dhcp");
+            return dhcpMsg;
         }
 
         if (!IPAddress.TryParse(primaryIp.Trim(), out IPAddress? pIp) || pIp.AddressFamily != AddressFamily.InterNetwork)
@@ -154,15 +162,27 @@ public sealed class NetworkService : INetworkService
         }
 
         string cleanPrimary = pIp.ToString();
-        string r1 = await RunNetCmdArgsAsync("netsh.exe", cancellationToken, "interface", "ipv4", "set", "dns", $"name={safeName}", "static", cleanPrimary, "primary");
+        (bool primaryOk, string r1) = await RunNetCmdArgsCoreAsync("netsh.exe", cancellationToken, "interface", "ipv4", "set", "dns", $"name={safeName}", "static", cleanPrimary, "primary");
+        if (!primaryOk)
+        {
+            return r1;
+        }
+
+        string? secondaryWarning = null;
         if (!string.IsNullOrWhiteSpace(secondaryIp) &&
             IPAddress.TryParse(secondaryIp.Trim(), out IPAddress? sIp) &&
             sIp.AddressFamily == AddressFamily.InterNetwork)
         {
-            await RunNetCmdArgsAsync("netsh.exe", cancellationToken, "interface", "ipv4", "add", "dns", $"name={safeName}", sIp.ToString(), "index=2");
+            (bool secOk, string r2) = await RunNetCmdArgsCoreAsync("netsh.exe", cancellationToken, "interface", "ipv4", "add", "dns", $"name={safeName}", sIp.ToString(), "index=2");
+            if (!secOk)
+            {
+                secondaryWarning = r2;
+            }
         }
 
-        return $"Applied DNS {cleanPrimary} on '{safeName}'. {r1}".Trim();
+        return secondaryWarning is null
+            ? $"Applied DNS {cleanPrimary} on '{safeName}'. {r1}".Trim()
+            : $"Applied primary DNS {cleanPrimary} on '{safeName}', but secondary failed: {secondaryWarning}".Trim();
     }
 
     public NetworkSpeedSample SampleBandwidth()
@@ -227,61 +247,66 @@ public sealed class NetworkService : INetworkService
         return new string(chars).Trim();
     }
 
-    private static async Task<string> RunNetCmdArgsAsync(string exe, CancellationToken ct, params string[] args)
+    private static string ResolveSystemBinary(string exe)
     {
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = exe,
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            foreach (string arg in args)
-            {
-                psi.ArgumentList.Add(arg);
-            }
+        string sysDir = Environment.SystemDirectory;
+        return string.IsNullOrWhiteSpace(sysDir) ? exe : Path.Combine(sysDir, exe);
+    }
 
-            using var p = new Process { StartInfo = psi };
-            p.Start();
-            string output = await p.StandardOutput.ReadToEndAsync(ct);
-            await p.WaitForExitAsync(ct);
-            return string.IsNullOrWhiteSpace(output)
-                ? $"{exe} {string.Join(' ', args)} completed."
-                : PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(output.Trim());
-        }
-        catch (Exception ex)
+    private static async Task<(bool Success, string Message)> RunNetCmdArgsCoreAsync(string exe, CancellationToken ct, params string[] args)
+    {
+        var psi = new ProcessStartInfo
         {
-            return $"Command failed: {PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
+            FileName = ResolveSystemBinary(exe),
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (string arg in args)
+        {
+            psi.ArgumentList.Add(arg);
         }
+
+        (int exitCode, string stdOut, string stdErr) = await OptimizationService.ExecuteProcessWithTimeoutAsync(psi, ct, timeoutSeconds: 15);
+        string detail = !string.IsNullOrWhiteSpace(stdErr) ? stdErr.Trim()
+            : !string.IsNullOrWhiteSpace(stdOut) ? stdOut.Trim()
+            : $"exit code {exitCode}";
+
+        if (exitCode == 0)
+        {
+            string okText = string.IsNullOrWhiteSpace(stdOut)
+                ? $"{exe} {string.Join(' ', args)} completed."
+                : DiagnosticLogHelper.SanitizeLogText(stdOut.Trim());
+            return (true, okText);
+        }
+
+        return (false, DiagnosticLogHelper.SanitizeLogText($"{exe} failed ({detail})."));
     }
 
     private static async Task<string> RunNetCmdAsync(string exe, string args, CancellationToken ct)
     {
-        try
+        var psi = new ProcessStartInfo
         {
-            using var p = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = exe,
-                    Arguments = args,
-                    RedirectStandardOutput = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
-            p.Start();
-            string output = await p.StandardOutput.ReadToEndAsync(ct);
-            await p.WaitForExitAsync(ct);
-            return string.IsNullOrWhiteSpace(output)
+            FileName = ResolveSystemBinary(exe),
+            Arguments = args,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        (int exitCode, string stdOut, string stdErr) = await OptimizationService.ExecuteProcessWithTimeoutAsync(psi, ct, timeoutSeconds: 15);
+        if (exitCode == 0)
+        {
+            return string.IsNullOrWhiteSpace(stdOut)
                 ? $"{exe} {args} completed."
-                : PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(output.Trim());
+                : DiagnosticLogHelper.SanitizeLogText(stdOut.Trim());
         }
-        catch (Exception ex)
-        {
-            return $"Command failed: {PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
-        }
+
+        string detail = !string.IsNullOrWhiteSpace(stdErr) ? stdErr.Trim()
+            : !string.IsNullOrWhiteSpace(stdOut) ? stdOut.Trim()
+            : $"exit code {exitCode}";
+        return DiagnosticLogHelper.SanitizeLogText($"{exe} failed ({detail}).");
     }
 }

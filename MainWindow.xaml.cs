@@ -24,6 +24,7 @@ public partial class MainWindow : FluentWindow
         new("Run DNS Benchmark", "Network", "action:dns_bench"),
         new("Run Security Audit", "Security", "action:security_audit"),
         new("Export Obsidian HTML Report", "Report", "action:export_html"),
+        new("Export JSON Inventory", "Report", "action:export_json"),
         new("Theme: Cryo Cyan", "Theme", "theme:Cryo Cyan"),
         new("Theme: Obsidian Gold", "Theme", "theme:Obsidian Gold"),
         new("Theme: Crimson ROG", "Theme", "theme:Crimson ROG"),
@@ -135,6 +136,7 @@ public partial class MainWindow : FluentWindow
             case "action:dns_bench": RootNavigation.Navigate(typeof(NetworkPage)); App.NetworkVm.RunDnsBenchmarkCommand.Execute(null); break;
             case "action:security_audit": RootNavigation.Navigate(typeof(ProToolsPage)); App.ProToolsVm.RunSecurityAuditCommand.Execute(null); break;
             case "action:export_html": App.DashboardVm.ExportHtmlReportCommand.Execute(null); break;
+            case "action:export_json": App.DashboardVm.ExportJsonInventoryCommand.Execute(null); break;
             case "page:dashboard": RootNavigation.Navigate(typeof(DashboardPage)); break;
             case "page:performance": RootNavigation.Navigate(typeof(PerformancePage)); break;
             case "page:network": RootNavigation.Navigate(typeof(NetworkPage)); break;

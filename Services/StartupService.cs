@@ -138,9 +138,20 @@ public sealed class StartupService : IStartupService
         ReadRegistryRun(Registry.LocalMachine, RunSubKey, "HKLM", list);
         ReadRegistryRun(Registry.LocalMachine, Wow64RunSubKey, "HKLM WOW64", list);
 
+        ScanStartupFolder(Environment.SpecialFolder.Startup, "Startup Folder", list);
+        ScanStartupFolder(Environment.SpecialFolder.CommonStartup, "Common Startup Folder", list);
+
+        return list
+            .OrderBy(e => RiskSortRank(e.RiskLevel))
+            .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static void ScanStartupFolder(Environment.SpecialFolder folder, string label, List<StartupEntryItem> list)
+    {
         try
         {
-            string startupDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+            string startupDir = Environment.GetFolderPath(folder);
             if (!string.IsNullOrWhiteSpace(startupDir) && Directory.Exists(startupDir) && !DiagnosticLogHelper.HasSymlinkOrJunctionInPath(startupDir))
             {
                 foreach (string file in Directory.EnumerateFiles(startupDir))
@@ -150,7 +161,7 @@ public sealed class StartupService : IStartupService
                         continue;
                     }
                     var (risk, reason) = EvaluateStartupRisk(file);
-                    list.Add(new StartupEntryItem(Path.GetFileName(file), file, "Startup Folder", true, risk, reason));
+                    list.Add(new StartupEntryItem(Path.GetFileName(file), file, label, true, risk, reason));
                 }
             }
         }
@@ -158,11 +169,6 @@ public sealed class StartupService : IStartupService
         {
             // Ignore inaccessible Startup folder.
         }
-
-        return list
-            .OrderBy(e => RiskSortRank(e.RiskLevel))
-            .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
     }
 
     public bool RemoveStartupEntry(StartupEntryItem entry)
@@ -174,23 +180,34 @@ public sealed class StartupService : IStartupService
                 return false;
             }
 
-            if (entry.Location == "HKCU")
+            (RegistryKey? hive, string? subKey) = entry.Location switch
             {
-                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunSubKey, writable: true);
-                key?.DeleteValue(entry.Name, throwOnMissingValue: false);
+                "HKCU" => (Registry.CurrentUser, RunSubKey),
+                "HKCU RunOnce" => (Registry.CurrentUser, RunOnceSubKey),
+                "HKLM" => (Registry.LocalMachine, RunSubKey),
+                "HKLM WOW64" => (Registry.LocalMachine, Wow64RunSubKey),
+                _ => (null, null)
+            };
+
+            if (hive is not null && subKey is not null)
+            {
+                using RegistryKey? key = hive.OpenSubKey(subKey, writable: true);
+                if (key is null)
+                {
+                    return false;
+                }
+
+                key.DeleteValue(entry.Name, throwOnMissingValue: false);
                 return true;
             }
 
-            if (entry.Location == "HKLM")
+            if ((entry.Location == "Startup Folder" || entry.Location == "Common Startup Folder") &&
+                !string.IsNullOrWhiteSpace(entry.Command))
             {
-                using RegistryKey? key = Registry.LocalMachine.OpenSubKey(RunSubKey, writable: true);
-                key?.DeleteValue(entry.Name, throwOnMissingValue: false);
-                return true;
-            }
-
-            if (entry.Location == "Startup Folder" && !string.IsNullOrWhiteSpace(entry.Command))
-            {
-                string startupDir = Path.GetFullPath(Environment.GetFolderPath(Environment.SpecialFolder.Startup))
+                Environment.SpecialFolder folder = entry.Location == "Common Startup Folder"
+                    ? Environment.SpecialFolder.CommonStartup
+                    : Environment.SpecialFolder.Startup;
+                string startupDir = Path.GetFullPath(Environment.GetFolderPath(folder))
                     .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
                 if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(startupDir))
                 {

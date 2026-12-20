@@ -48,12 +48,38 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        DashboardVm.StopPolling();
+        DashboardVm.Dispose();
         if (TelemetryRecorder.IsRecording)
         {
             TelemetryRecorder.StopRecording();
         }
-        HardwareMonitor.Dispose();
+        if (TelemetryRecorder is IDisposable disposableRecorder)
+        {
+            disposableRecorder.Dispose();
+        }
+
+        try
+        {
+            // A CPU cap applied by the thermal guard, Smart Optimize or a profile must not outlive this process,
+            // and HardwareMonitor.Dispose() must not stall the WPF UI thread behind an in-flight WMI snapshot.
+            Task.Run(async () =>
+            {
+                try
+                {
+                    await Optimization.RestoreCpuCapAsync();
+                }
+                finally
+                {
+                    HardwareMonitor.Dispose();
+                }
+            }).Wait(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
+            // Never block or crash shutdown on powercfg or WMI cleanup.
+            try { HardwareMonitor.Dispose(); } catch { }
+        }
+
         base.OnExit(e);
     }
 }

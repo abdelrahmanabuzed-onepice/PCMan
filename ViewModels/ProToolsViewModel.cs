@@ -28,6 +28,7 @@ public partial class ProToolsViewModel : ObservableObject
     [ObservableProperty] private string _securitySummary = "Click Run Security Audit to inspect UAC, Firewall & Antivirus.";
     [ObservableProperty] private string _activeThemeName = "Cryo Cyan";
     [ObservableProperty] private string _statusMessage = "Pro Tools ready.";
+    [ObservableProperty] private bool _isBusy;
 
     public ObservableCollection<WindowsServiceItem> Services { get; } = new();
     public ObservableCollection<SecurityCheckItem> SecurityChecks { get; } = new();
@@ -172,19 +173,27 @@ public partial class ProToolsViewModel : ObservableObject
     [RelayCommand]
     private async Task CleanBrowserCachesAsync()
     {
-        if (_browserCache is null) return;
-        StatusMessage = "Cleaning unlocked browser & app caches (passwords/cookies untouched)...";
-        var results = await _browserCache.CleanAppCachesAsync();
-        CleanedAppCaches.Clear();
-        double totalMb = 0;
-        int totalFiles = 0;
-        foreach (var r in results)
+        if (_browserCache is null || IsBusy) return;
+        IsBusy = true;
+        try
         {
-            CleanedAppCaches.Add(r);
-            totalMb += r.FreedMb;
-            totalFiles += r.FilesDeleted;
+            StatusMessage = "Cleaning unlocked browser & app caches (passwords/cookies untouched)...";
+            var results = await _browserCache.CleanAppCachesAsync();
+            CleanedAppCaches.Clear();
+            double totalMb = 0;
+            int totalFiles = 0;
+            foreach (var r in results)
+            {
+                CleanedAppCaches.Add(r);
+                totalMb += r.FreedMb;
+                totalFiles += r.FilesDeleted;
+            }
+            StatusMessage = $"Cleaned {totalFiles} browser/app cache files ({totalMb:0.0} MB freed).";
         }
-        StatusMessage = $"Cleaned {totalFiles} browser/app cache files ({totalMb:0.0} MB freed).";
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -199,22 +208,22 @@ public partial class ProToolsViewModel : ObservableObject
     [RelayCommand]
     private void EnableDarkMode()
     {
-        _proTools.ToggleDarkMode(true);
-        StatusMessage = "Windows Dark Mode enabled.";
+        _proTools.TryToggleDarkMode(true, out string msg);
+        StatusMessage = msg;
     }
 
     [RelayCommand]
     private void ShowFileExtensions()
     {
-        _proTools.ToggleFileExtensions(true);
-        StatusMessage = "File extensions visible in Explorer.";
+        _proTools.TryToggleFileExtensions(true, out string msg);
+        StatusMessage = msg;
     }
 
     [RelayCommand]
     private void RestartExplorer()
     {
-        _proTools.RestartExplorer();
-        StatusMessage = "Restarted Windows Explorer.";
+        _proTools.TryRestartExplorer(out string msg);
+        StatusMessage = msg;
     }
 
     [RelayCommand]

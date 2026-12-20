@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using Microsoft.Win32;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -28,9 +29,43 @@ public sealed class PowerUserService : IPowerUserService
 
     public string CleanBrokenUserPathEntries()
     {
+        string backupDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PCMan",
+            "Backups");
+
+        return CleanBrokenUserPathCore(
+            readRawPath: ReadRawUserPath,
+            writeUserPath: static (joined, hasPercent) =>
+            {
+                if (hasPercent)
+                {
+                    using RegistryKey? envKey = Registry.CurrentUser.OpenSubKey("Environment", writable: true);
+                    if (envKey is not null)
+                    {
+                        envKey.SetValue("Path", joined, RegistryValueKind.ExpandString);
+                    }
+                    else
+                    {
+                        Environment.SetEnvironmentVariable("Path", joined, EnvironmentVariableTarget.User);
+                    }
+                }
+                else
+                {
+                    Environment.SetEnvironmentVariable("Path", joined, EnvironmentVariableTarget.User);
+                }
+            },
+            backupDirectory: backupDir);
+    }
+
+    internal static string CleanBrokenUserPathCore(
+        Func<string> readRawPath,
+        Action<string, bool> writeUserPath,
+        string backupDirectory)
+    {
         try
         {
-            string raw = ReadRawUserPath();
+            string raw = readRawPath();
             var parts = raw.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var valid = new List<string>();
             int removed = 0;
@@ -53,28 +88,45 @@ public sealed class PowerUserService : IPowerUserService
             }
 
             string joined = string.Join(";", valid);
-            if (joined.Contains('%', StringComparison.Ordinal))
+
+            // Rewriting PATH is irreversible for the user, so refuse to touch it unless the previous
+            // value was persisted first.
+            string backupPath = WriteUserPathBackup(raw, backupDirectory);
+            if (string.IsNullOrEmpty(backupPath))
             {
-                using RegistryKey? envKey = Registry.CurrentUser.OpenSubKey("Environment", writable: true);
-                if (envKey is not null)
-                {
-                    envKey.SetValue("Path", joined, RegistryValueKind.ExpandString);
-                }
-                else
-                {
-                    Environment.SetEnvironmentVariable("Path", joined, EnvironmentVariableTarget.User);
-                }
-            }
-            else
-            {
-                Environment.SetEnvironmentVariable("Path", joined, EnvironmentVariableTarget.User);
+                return "User PATH left unchanged: the previous value could not be backed up.";
             }
 
-            return $"Removed {removed} broken User PATH entr{(removed == 1 ? "y" : "ies")}.";
+            writeUserPath(joined, joined.Contains('%', StringComparison.Ordinal));
+            return $"Removed {removed} broken User PATH entr{(removed == 1 ? "y" : "ies")}. Previous value saved to {backupPath}.";
         }
         catch (Exception ex)
         {
             return $"Failed to clean User PATH: {ex.Message}";
+        }
+    }
+
+    private static string WriteUserPathBackup(string rawPath, string dir)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(dir) || DiagnosticLogHelper.HasSymlinkOrJunctionInPath(dir))
+            {
+                return string.Empty;
+            }
+
+            Directory.CreateDirectory(dir);
+            if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(dir))
+            {
+                return string.Empty;
+            }
+
+            string path = Path.Combine(dir, $"user-path.{DateTime.Now:yyyyMMdd_HHmmss_fff}.bak");
+            return DiagnosticLogHelper.WriteAtomicUtf8Text(path, rawPath);
+        }
+        catch
+        {
+            return string.Empty;
         }
     }
 

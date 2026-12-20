@@ -18,7 +18,7 @@ public partial class GamesViewModel : ObservableObject
     [ObservableProperty] private string _searchQuery = string.Empty;
     [ObservableProperty] private bool _isScanning;
     [ObservableProperty] private bool _boostPowerPlanOnLaunch = true;
-    [ObservableProperty] private bool _windowsGameModeEnabled = true;
+    [ObservableProperty] private bool _windowsGameModeEnabled = ReadWindowsGameModeState();
     [ObservableProperty] private string _statusMessage = "Click Scan Library to discover installed games.";
 
     public ObservableCollection<GameEntry> FilteredGames { get; } = new();
@@ -29,6 +29,19 @@ public partial class GamesViewModel : ObservableObject
         _performanceService = performanceService;
     }
 
+    private static bool ReadWindowsGameModeState()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\GameBar");
+            return key?.GetValue("AutoGameModeEnabled") is int v ? v != 0 : true;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
     partial void OnSearchQueryChanged(string value) => ApplyFilter();
 
     partial void OnWindowsGameModeEnabledChanged(bool value)
@@ -36,12 +49,17 @@ public partial class GamesViewModel : ObservableObject
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\GameBar");
-            key?.SetValue("AutoGameModeEnabled", value ? 1 : 0, Microsoft.Win32.RegistryValueKind.DWord);
+            if (key is null)
+            {
+                StatusMessage = "Could not open Windows GameBar registry key.";
+                return;
+            }
+            key.SetValue("AutoGameModeEnabled", value ? 1 : 0, Microsoft.Win32.RegistryValueKind.DWord);
             StatusMessage = $"Windows Game Mode {(value ? "Enabled" : "Disabled")}.";
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore registry restriction.
+            StatusMessage = PCMan.Helpers.DiagnosticLogHelper.SanitizeLogText($"Could not update Windows Game Mode: {ex.Message}");
         }
     }
 

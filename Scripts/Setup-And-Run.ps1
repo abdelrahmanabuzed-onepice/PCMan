@@ -20,7 +20,9 @@ if (-not ($sdks -match "^8\.")) {
 
 Write-Host "[PCMan] Restoring NuGet packages & building Release..." -ForegroundColor Cyan
 & $dotnetExe restore PCMan.csproj
+if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed with exit code $LASTEXITCODE." }
 & $dotnetExe build PCMan.csproj -c Release --no-restore
+if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE." }
 
 $exePath = Join-Path $ProjectRoot "bin\Release\net8.0-windows\PCMan.exe"
 if (Test-Path $exePath) {

@@ -3,6 +3,7 @@ using System.IO;
 using System.Management;
 using System.Security.Cryptography;
 using Microsoft.Win32;
+using PCMan.Helpers;
 using PCMan.Interfaces;
 using PCMan.Models;
 
@@ -243,6 +244,7 @@ public sealed class SystemInspectorService : ISystemInspectorService
         }
 
         string exeName = Path.GetFileName(fileName);
+        string ext = Path.GetExtension(exeName);
         if (exeName.Equals("cmd", StringComparison.OrdinalIgnoreCase) ||
             exeName.Equals("cmd.exe", StringComparison.OrdinalIgnoreCase) ||
             exeName.Equals("powershell", StringComparison.OrdinalIgnoreCase) ||
@@ -254,7 +256,32 @@ public sealed class SystemInspectorService : ISystemInspectorService
             exeName.Equals("cscript", StringComparison.OrdinalIgnoreCase) ||
             exeName.Equals("cscript.exe", StringComparison.OrdinalIgnoreCase) ||
             exeName.Equals("mshta", StringComparison.OrdinalIgnoreCase) ||
-            exeName.Equals("mshta.exe", StringComparison.OrdinalIgnoreCase))
+            exeName.Equals("mshta.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("rundll32", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("rundll32.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("regsvr32", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("regsvr32.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("certutil", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("certutil.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("bitsadmin", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("bitsadmin.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("forfiles", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("forfiles.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("pcalua", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("pcalua.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("bash", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("bash.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("sh", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Equals("sh.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            fileName = string.Empty;
+            arguments = string.Empty;
+            return false;
+        }
+
+        if (!(ext.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+              ext.Equals(".msi", StringComparison.OrdinalIgnoreCase) ||
+              exeName.Equals("msiexec", StringComparison.OrdinalIgnoreCase)))
         {
             fileName = string.Empty;
             arguments = string.Empty;
@@ -276,7 +303,7 @@ public sealed class SystemInspectorService : ISystemInspectorService
         return Task.Run<IReadOnlyList<DuplicateOrStaleFileItem>>(() =>
         {
             string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-            if (!Directory.Exists(downloads))
+            if (!Directory.Exists(downloads) || DiagnosticLogHelper.HasSymlinkOrJunctionInPath(downloads))
             {
                 return Array.Empty<DuplicateOrStaleFileItem>();
             }
@@ -291,6 +318,10 @@ public sealed class SystemInspectorService : ISystemInspectorService
                 try
                 {
                     var fi = new FileInfo(path);
+                    if ((fi.Attributes & FileAttributes.ReparsePoint) != 0 || fi.LinkTarget is not null)
+                    {
+                        continue;
+                    }
                     if (fi.Length >= 1024 * 1024) // >= 1 MB
                     {
                         files.Add(fi);
@@ -343,22 +374,56 @@ public sealed class SystemInspectorService : ISystemInspectorService
     }
 
     public bool TryDeleteFile(string fullPath, out string message)
+        => TryDeleteFileCore(fullPath, allowedRootDirectory: null, out message);
+
+    internal static bool TryDeleteFileCore(string? fullPath, string? allowedRootDirectory, out string message)
     {
+        if (string.IsNullOrWhiteSpace(fullPath) || fullPath.Any(char.IsControl))
+        {
+            message = "Invalid file path.";
+            return false;
+        }
+
         try
         {
-            if (!File.Exists(fullPath))
+            string defaultDownloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            string root = string.IsNullOrWhiteSpace(allowedRootDirectory) ? defaultDownloads : allowedRootDirectory;
+            string normalizedRoot = Path.GetFullPath(root)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string normalizedTarget = Path.GetFullPath(fullPath);
+
+            if (!normalizedTarget.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                message = "Deletion refused: target is outside the allowed Downloads directory.";
+                return false;
+            }
+
+            if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(normalizedTarget))
+            {
+                message = "Deletion refused: unsafe symlink or junction path.";
+                return false;
+            }
+
+            var fi = new FileInfo(normalizedTarget);
+            if (!fi.Exists)
             {
                 message = "File already removed.";
                 return false;
             }
 
-            File.Delete(fullPath);
-            message = $"Deleted {Path.GetFileName(fullPath)}.";
+            if ((fi.Attributes & FileAttributes.ReparsePoint) != 0 || fi.LinkTarget is not null)
+            {
+                message = "Deletion refused: target is a reparse point.";
+                return false;
+            }
+
+            fi.Delete();
+            message = $"Deleted {fi.Name}.";
             return true;
         }
         catch (Exception ex)
         {
-            message = $"Could not delete file: {ex.Message}";
+            message = $"Could not delete file: {DiagnosticLogHelper.SanitizeLogText(ex.Message)}";
             return false;
         }
     }

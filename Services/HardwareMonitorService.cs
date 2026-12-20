@@ -16,13 +16,38 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
 {
     private readonly Computer _computer;
     private readonly object _syncLock = new();
+    private readonly List<PerformanceCounter> _gpuSharedCounters = new();
     private PerformanceCounter? _cpuPerfCounter;
     private double _baseCpuClockMhz;
     private double _fallbackRamTotalGb;
     private string _fallbackCpuName = "Processor";
     private string _fallbackGpuName = "Graphics";
+    private (double CpuTemp, double ChassisTemp) _cachedAcpiZones;
+    private long _lastAcpiReadTicks;
+    private long _lastGpuCounterRefreshTicks;
+    private bool _acpiEverQueried;
+    private bool _gpuCountersInitialized;
     private bool _isOpen;
-    private bool _disposed;
+    private bool _openAttempted;
+    private bool _fallbacksQueried;
+    private bool _perfCounterQueried;
+    private int _openAttempts;
+    private long _lastOpenAttemptTicks;
+    private volatile bool _disposed;
+    private bool _cleanupCompleted;
+
+    /// <summary>Most recent sanitized fallback/driver warning for diagnostics without per-tick log spam.</summary>
+    public string? LastDiagnosticWarning { get; private set; }
+
+    /// <summary>Give up re-opening the kernel driver after this many failed attempts in a session.</summary>
+    private const int MaxOpenAttempts = 5;
+
+    /// <summary>Minimum gap between Open() attempts so a blocked driver is not hammered every poll tick.</summary>
+    private const int OpenRetryCooldownMs = 30_000;
+
+    private const int AcpiCooldownWithLhmMs = 10_000;
+    private const int AcpiCooldownFallbackMs = 3_000;
+    private const int GpuCounterRefreshCooldownMs = 30_000;
 
     public HardwareMonitorService()
     {
@@ -38,6 +63,11 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
 
     public HardwareSnapshot GetSnapshot()
     {
+        if (_disposed)
+        {
+            return CreateEmptySnapshot("Disposed");
+        }
+
         lock (_syncLock)
         {
             if (_disposed)
@@ -59,6 +89,11 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
             {
                 foreach (IHardware hardware in _computer.Hardware)
                 {
+                    if (_disposed)
+                    {
+                        return CreateEmptySnapshot("Disposed");
+                    }
+
                     UpdateHardwareTree(hardware);
 
                     switch (hardware.HardwareType)
@@ -68,10 +103,10 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
                             {
                                 cpuName = hardware.Name;
                             }
-                            cpuLoad = GetSensorValue(hardware, SensorType.Load, "CPU Total") ?? cpuLoad;
-                            cpuTemp = GetSensorValue(hardware, SensorType.Temperature, "Core (Tctl/Tdie)", "CPU Package", "Core Average") ?? cpuTemp;
+                            cpuLoad = GetSensorValue(hardware, SensorType.Load, false, "CPU Total") ?? cpuLoad;
+                            cpuTemp = GetSensorValue(hardware, SensorType.Temperature, true, "Core (Tctl/Tdie)", "CPU Package", "Core Average", "CPU Core") ?? cpuTemp;
                             cpuClock = GetMaxSensorValue(hardware, SensorType.Clock, "Core") ?? cpuClock;
-                            cpuPower = GetSensorValue(hardware, SensorType.Power, "CPU Package", "Package") ?? cpuPower;
+                            cpuPower = GetSensorValue(hardware, SensorType.Power, false, "CPU Package", "Package") ?? cpuPower;
                             break;
 
                         case HardwareType.Motherboard:
@@ -86,24 +121,29 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
                             {
                                 gpuName = hardware.Name;
                             }
-                            gpuLoad = GetSensorValue(hardware, SensorType.Load, "GPU Core") ?? gpuLoad;
-                            gpuTemp = GetSensorValue(hardware, SensorType.Temperature, "GPU Core") ?? gpuTemp;
-                            gpuVramUsed = GetSensorValue(hardware, SensorType.SmallData, "GPU Memory Used") ?? gpuVramUsed;
-                            gpuVramTotal = GetSensorValue(hardware, SensorType.SmallData, "GPU Memory Total") ?? gpuVramTotal;
-                            gpuFan = GetSensorValue(hardware, SensorType.Fan, "GPU") ?? gpuFan;
+                            gpuLoad = GetSensorValue(hardware, SensorType.Load, false, "GPU Core", "D3D 3D") ?? gpuLoad;
+                            gpuTemp = GetSensorValue(hardware, SensorType.Temperature, true, "GPU Core", "GPU Die", "GPU Package") ?? gpuTemp;
+                            gpuVramUsed = GetSensorValue(hardware, SensorType.SmallData, false, "GPU Memory Used", "D3D Dedicated Memory Used") ?? gpuVramUsed;
+                            gpuVramTotal = GetSensorValue(hardware, SensorType.SmallData, false, "GPU Memory Total") ?? gpuVramTotal;
+                            gpuFan = GetSensorValue(hardware, SensorType.Fan, false, "GPU") ?? gpuFan;
                             break;
 
                         case HardwareType.Memory:
-                            ramUsed = GetSensorValue(hardware, SensorType.Data, "Memory Used") ?? ramUsed;
-                            ramAvail = GetSensorValue(hardware, SensorType.Data, "Memory Available") ?? ramAvail;
-                            ramLoad = GetSensorValue(hardware, SensorType.Load, "Memory") ?? ramLoad;
+                            ramUsed = GetSensorValue(hardware, SensorType.Data, false, "Memory Used") ?? ramUsed;
+                            ramAvail = GetSensorValue(hardware, SensorType.Data, false, "Memory Available") ?? ramAvail;
+                            ramLoad = GetSensorValue(hardware, SensorType.Load, false, "Memory") ?? ramLoad;
                             break;
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Continue to universal Windows fallback layers below.
+                RecordDiagnosticOnce("LHM hardware poll", ex);
+            }
+
+            if (_disposed)
+            {
+                return CreateEmptySnapshot("Disposed");
             }
 
             // Layer 2: Universal Windows fallback for live CPU Clock
@@ -117,33 +157,26 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
                         cpuClock = _baseCpuClockMhz * (perfPct / 100.0);
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // Ignore transient counter read error.
+                    RecordDiagnosticOnce("CPU performance counter", ex);
                 }
             }
 
-            // Layer 2: Universal Windows ACPI Thermal Zones (CPUZ / LOCZ / TZ)
-            (double tzCpuTemp, double tzChassisTemp) = ReadAcpiThermalZones();
+            // Layer 2: Universal Windows ACPI Thermal Zones (CPUZ / LOCZ / TZ), throttled to avoid per-tick WMI churn.
+            // Only zones whose name identifies the CPU are used: an ACPI zone name carries no
+            // guarantee that it measures the package, so guessing would publish a wrong CPU temperature.
+            (double tzCpuTemp, double tzChassisTemp) = GetThrottledAcpiThermalZones(hasLhmCpuTemp: cpuTemp > 0);
             if (cpuTemp <= 0 && tzCpuTemp > 0)
             {
                 cpuTemp = tzCpuTemp;
             }
 
-            if (gpuTemp <= 0 && tzChassisTemp > 0)
-            {
-                gpuTemp = tzChassisTemp;
-            }
-
-            // Layer 2: Battery discharge power fallback when on battery
-            if (cpuPower <= 0)
-            {
-                cpuPower = ReadBatteryDischargeWatts();
-            }
+            // GPU core temperature and CPU package power are only reported when a real sensor supplies
+            // them; a chassis zone is not a GPU temperature and battery discharge is not CPU power.
 
             double ramTotal = ramUsed + ramAvail > 0 ? Math.Round(ramUsed + ramAvail, 1) : _fallbackRamTotalGb;
-            double gpuSharedUsedMb = ReadGpuSharedMemoryUsedMb();
-            double gpuSharedTotalGb = ramTotal > 0 ? Math.Round(ramTotal / 2.0, 1) : 0;
+            double gpuSharedUsedMb = ReadCachedGpuSharedMemoryUsedMb();
 
             return new HardwareSnapshot(
                 CpuName: cpuName,
@@ -158,7 +191,7 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
                 GpuVramUsedMb: Math.Round(gpuVramUsed, 0),
                 GpuVramTotalMb: Math.Round(gpuVramTotal, 0),
                 GpuSharedUsedMb: Math.Round(gpuSharedUsedMb, 0),
-                GpuSharedTotalGb: gpuSharedTotalGb,
+                GpuSharedTotalGb: 0,
                 GpuFanRpm: Math.Round(gpuFan, 0),
                 RamUsedGb: Math.Round(ramUsed, 1),
                 RamTotalGb: ramTotal,
@@ -169,32 +202,64 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
 
     private void EnsureInitialized()
     {
+        if (!_fallbacksQueried)
+        {
+            _fallbacksQueried = true;
+            QueryStaticFallbacks();
+        }
+
+        // Initialize the Layer-2 CPU performance counter BEFORE attempting _computer.Open(),
+        // because this fallback is specifically needed when WinRing0 / Open() is blocked.
+        if (!_perfCounterQueried)
+        {
+            _perfCounterQueried = true;
+            try
+            {
+                _cpuPerfCounter = new PerformanceCounter("Processor Information", "% Processor Performance", "_Total");
+                _cpuPerfCounter.NextValue();
+            }
+            catch (Exception ex)
+            {
+                _cpuPerfCounter = null;
+                RecordDiagnosticOnce("CPU performance counter init", ex);
+            }
+        }
+
         if (_isOpen)
         {
             return;
         }
 
-        _isOpen = true;
+        long now = Environment.TickCount64;
+        if (_openAttempts >= MaxOpenAttempts ||
+            (_openAttempts > 0 && now - _lastOpenAttemptTicks < OpenRetryCooldownMs))
+        {
+            return;
+        }
+
+        _openAttempts++;
+        _lastOpenAttemptTicks = now;
+        _openAttempted = true;
+
         try
         {
             _computer.Open();
+            _isOpen = true;
         }
-        catch
+        catch (Exception ex)
         {
-            // Proceed with Windows fallback counters even if kernel driver fails.
-        }
+            // Clean up any partially added hardware groups before a subsequent retry.
+            try
+            {
+                _computer.Close();
+            }
+            catch
+            {
+                // Ignore cleanup failure after partial open.
+            }
 
-        try
-        {
-            _cpuPerfCounter = new PerformanceCounter("Processor Information", "% Processor Performance", "_Total");
-            _cpuPerfCounter.NextValue();
+            RecordDiagnosticOnce($"LibreHardwareMonitor Open attempt {_openAttempts}/{MaxOpenAttempts}", ex);
         }
-        catch
-        {
-            _cpuPerfCounter = null;
-        }
-
-        QueryStaticFallbacks();
     }
 
     private void QueryStaticFallbacks()
@@ -233,97 +298,150 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore WMI query errors.
+            RecordDiagnosticOnce("Static WMI hardware fallbacks", ex);
         }
     }
 
-    private static (double CpuTemp, double ChassisTemp) ReadAcpiThermalZones()
+    private (double CpuTemp, double ChassisTemp) GetThrottledAcpiThermalZones(bool hasLhmCpuTemp)
     {
-        double cpuTemp = 0;
-        double chassisTemp = 0;
+        long now = Environment.TickCount64;
+        int cooldownMs = hasLhmCpuTemp ? AcpiCooldownWithLhmMs : AcpiCooldownFallbackMs;
+        if (_acpiEverQueried && now - _lastAcpiReadTicks < cooldownMs)
+        {
+            return _cachedAcpiZones;
+        }
 
+        _acpiEverQueried = true;
+        _lastAcpiReadTicks = now;
+        _cachedAcpiZones = ReadAcpiThermalZones();
+        return _cachedAcpiZones;
+    }
+
+    private (double CpuTemp, double ChassisTemp) ReadAcpiThermalZones()
+    {
         try
         {
             using var searcher = new ManagementObjectSearcher(
                 "SELECT Name, Temperature FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation");
 
+            var rawZones = new List<(string Name, double Kelvin)>();
             foreach (ManagementBaseObject obj in searcher.Get())
             {
-                string name = obj["Name"]?.ToString() ?? string.Empty;
-                if (!double.TryParse(obj["Temperature"]?.ToString(), out double kelvin))
+                using (obj)
                 {
-                    continue;
-                }
-
-                if (SystemMetricsHelper.ConvertAcpiKelvinToCelsius(kelvin) is not double celsius)
-                {
-                    continue;
-                }
-
-                if (name.Contains("CPU", StringComparison.OrdinalIgnoreCase))
-                {
-                    cpuTemp = Math.Max(cpuTemp, celsius);
-                }
-                else if (name.Contains("LOC", StringComparison.OrdinalIgnoreCase) ||
-                         name.Contains("GFX", StringComparison.OrdinalIgnoreCase) ||
-                         name.Contains("EXT", StringComparison.OrdinalIgnoreCase))
-                {
-                    chassisTemp = Math.Max(chassisTemp, celsius);
-                }
-                else if (cpuTemp <= 0)
-                {
-                    cpuTemp = celsius;
+                    string name = obj["Name"]?.ToString() ?? string.Empty;
+                    if (double.TryParse(obj["Temperature"]?.ToString(), out double kelvin))
+                    {
+                        rawZones.Add((name, kelvin));
+                    }
                 }
             }
+
+            return ClassifyAcpiThermalZones(rawZones);
         }
-        catch
+        catch (Exception ex)
         {
-            // ThermalZoneInformation unavailable on this board.
+            RecordDiagnosticOnce("ACPI ThermalZoneInformation WMI", ex);
+            return (0, 0);
+        }
+    }
+
+    /// <summary>
+    /// Pure classifier for ACPI thermal zones: assigns CPU temperature only when the zone name explicitly
+    /// identifies CPU, and chassis temperature only for LOC/GFX/EXT zones. Never guesses unlabelled zones.
+    /// </summary>
+    public static (double CpuTemp, double ChassisTemp) ClassifyAcpiThermalZones(
+        IEnumerable<(string Name, double Kelvin)> zones)
+    {
+        double cpuTemp = 0;
+        double chassisTemp = 0;
+        if (zones is null)
+        {
+            return (0, 0);
+        }
+
+        foreach (var (name, kelvin) in zones)
+        {
+            if (SystemMetricsHelper.ConvertAcpiKelvinToCelsius(kelvin) is not double celsius)
+            {
+                continue;
+            }
+
+            string safeName = name ?? string.Empty;
+            if (safeName.Contains("CPU", StringComparison.OrdinalIgnoreCase))
+            {
+                cpuTemp = Math.Max(cpuTemp, celsius);
+            }
+            else if (safeName.Contains("LOC", StringComparison.OrdinalIgnoreCase) ||
+                     safeName.Contains("GFX", StringComparison.OrdinalIgnoreCase) ||
+                     safeName.Contains("EXT", StringComparison.OrdinalIgnoreCase))
+            {
+                chassisTemp = Math.Max(chassisTemp, celsius);
+            }
         }
 
         return (cpuTemp, chassisTemp);
     }
 
-    private static double ReadBatteryDischargeWatts()
+    private double ReadCachedGpuSharedMemoryUsedMb()
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher("root\\wmi", "SELECT DischargeRate FROM BatteryStatus");
-            foreach (ManagementBaseObject obj in searcher.Get())
+            long now = Environment.TickCount64;
+            if (!_gpuCountersInitialized || now - _lastGpuCounterRefreshTicks >= GpuCounterRefreshCooldownMs)
             {
-                if (double.TryParse(obj["DischargeRate"]?.ToString(), out double milliwatts) && milliwatts > 0)
+                DisposeGpuSharedCounters();
+                _gpuCountersInitialized = true;
+                _lastGpuCounterRefreshTicks = now;
+
+                var category = new PerformanceCounterCategory("GPU Adapter Memory");
+                foreach (string instance in category.GetInstanceNames())
                 {
-                    return milliwatts / 1000.0;
+                    _gpuSharedCounters.Add(new PerformanceCounter("GPU Adapter Memory", "Shared Usage", instance, readOnly: true));
                 }
             }
-        }
-        catch
-        {
-            // Desktop or battery WMI unavailable.
-        }
 
-        return 0;
-    }
-
-    private static double ReadGpuSharedMemoryUsedMb()
-    {
-        try
-        {
-            var category = new PerformanceCounterCategory("GPU Adapter Memory");
             double totalBytes = 0;
-            foreach (string instance in category.GetInstanceNames())
+            foreach (PerformanceCounter counter in _gpuSharedCounters)
             {
-                using var counter = new PerformanceCounter("GPU Adapter Memory", "Shared Usage", instance);
                 totalBytes += counter.NextValue();
             }
 
             return totalBytes / (1024.0 * 1024.0);
         }
-        catch
+        catch (Exception ex)
         {
+            DisposeGpuSharedCounters();
+            RecordDiagnosticOnce("GPU Adapter Memory counters", ex);
             return 0;
+        }
+    }
+
+    private void DisposeGpuSharedCounters()
+    {
+        foreach (PerformanceCounter counter in _gpuSharedCounters)
+        {
+            try
+            {
+                counter.Dispose();
+            }
+            catch
+            {
+                // Ignore counter disposal error.
+            }
+        }
+        _gpuSharedCounters.Clear();
+    }
+
+    private void RecordDiagnosticOnce(string context, Exception ex)
+    {
+        string sanitized = DiagnosticLogHelper.SanitizeLogText($"{context}: {ex.GetType().Name} - {ex.Message}");
+        if (!string.Equals(LastDiagnosticWarning, sanitized, StringComparison.Ordinal))
+        {
+            LastDiagnosticWarning = sanitized;
+            Trace.TraceWarning($"[PCMan.HardwareMonitor] {sanitized}");
         }
     }
 
@@ -339,7 +457,7 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
     private static double? GetFirstPositiveSensorTree(IHardware hardware, SensorType type)
     {
         ISensor? direct = hardware.Sensors.FirstOrDefault(s => s.SensorType == type && s.Value > 0);
-        if (direct?.Value is float v)
+        if (direct?.Value is float v && double.IsFinite(v))
         {
             return v;
         }
@@ -347,7 +465,7 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
         foreach (IHardware sub in hardware.SubHardware)
         {
             ISensor? subSensor = sub.Sensors.FirstOrDefault(s => s.SensorType == type && s.Value > 0);
-            if (subSensor?.Value is float sv)
+            if (subSensor?.Value is float sv && double.IsFinite(sv))
             {
                 return sv;
             }
@@ -356,29 +474,80 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
         return null;
     }
 
-    private static double? GetSensorValue(IHardware hardware, SensorType type, params string[] preferredNames)
+    private static double? GetSensorValue(
+        IHardware hardware,
+        SensorType type,
+        bool excludeHotspotAndJunction,
+        params string[] preferredNames)
+        => SelectSensorValue(
+            hardware.Sensors.Select(s => (s.Name ?? string.Empty, s.SensorType, s.Value)),
+            type,
+            excludeHotspotAndJunction,
+            preferredNames);
+
+    /// <summary>
+    /// Selects a finite sensor reading matching <paramref name="preferredNames"/> in priority order
+    /// (exact match before substring match). Never falls back to an arbitrary unrequested sensor of the same
+    /// <see cref="SensorType"/>, preventing GPU Hot Spot, Memory Junction, or Used-VRAM sensors from being misreported.
+    /// </summary>
+    public static double? SelectSensorValue(
+        IEnumerable<(string Name, SensorType Type, float? Value)> sensors,
+        SensorType type,
+        bool excludeHotspotAndJunction = false,
+        params string[] preferredNames)
     {
+        if (sensors is null || preferredNames is null || preferredNames.Length == 0)
+        {
+            return null;
+        }
+
+        var candidates = sensors
+            .Where(s => s.Type == type && s.Value is float v && float.IsFinite(v))
+            .ToList();
+
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
         foreach (string target in preferredNames)
         {
-            ISensor? match = hardware.Sensors.FirstOrDefault(
-                s => s.SensorType == type &&
-                     s.Value.HasValue &&
-                     s.Name.Contains(target, StringComparison.OrdinalIgnoreCase));
-            if (match?.Value is float val)
+            if (string.IsNullOrWhiteSpace(target))
             {
-                return val;
+                continue;
+            }
+
+            var exact = candidates.FirstOrDefault(s => s.Name.Equals(target, StringComparison.OrdinalIgnoreCase));
+            if (exact.Value is float exactVal)
+            {
+                return exactVal;
+            }
+
+            var partial = candidates.FirstOrDefault(s =>
+                s.Name.Contains(target, StringComparison.OrdinalIgnoreCase) &&
+                (!excludeHotspotAndJunction || !IsHotspotOrNonCoreTempName(s.Name)));
+            if (partial.Value is float partialVal)
+            {
+                return partialVal;
             }
         }
 
-        ISensor? fallback = hardware.Sensors.FirstOrDefault(s => s.SensorType == type && s.Value.HasValue);
-        return fallback?.Value;
+        return null;
     }
+
+    private static bool IsHotspotOrNonCoreTempName(string sensorName)
+        => sensorName.Contains("Hot Spot", StringComparison.OrdinalIgnoreCase) ||
+           sensorName.Contains("Hotspot", StringComparison.OrdinalIgnoreCase) ||
+           sensorName.Contains("Junction", StringComparison.OrdinalIgnoreCase) ||
+           sensorName.Contains("Memory", StringComparison.OrdinalIgnoreCase) ||
+           sensorName.Contains("VRM", StringComparison.OrdinalIgnoreCase);
 
     private static double? GetMaxSensorValue(IHardware hardware, SensorType type, string nameContains)
     {
         var values = hardware.Sensors
             .Where(s => s.SensorType == type &&
-                        s.Value.HasValue &&
+                        s.Value is float v &&
+                        float.IsFinite(v) &&
                         s.Name.Contains(nameContains, StringComparison.OrdinalIgnoreCase))
             .Select(s => (double)s.Value!.Value)
             .ToList();
@@ -393,17 +562,21 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
 
     public void Dispose()
     {
+        // Signal disposal before taking _syncLock so any in-flight GetSnapshot exits early.
+        _disposed = true;
+
         lock (_syncLock)
         {
-            if (_disposed)
+            if (_cleanupCompleted)
             {
                 return;
             }
 
             _cpuPerfCounter?.Dispose();
             _cpuPerfCounter = null;
+            DisposeGpuSharedCounters();
 
-            if (_isOpen)
+            if (_isOpen || _openAttempted)
             {
                 try
                 {
@@ -414,9 +587,10 @@ public sealed class HardwareMonitorService : IHardwareMonitorService
                     // Ignore close error.
                 }
                 _isOpen = false;
+                _openAttempted = false;
             }
 
-            _disposed = true;
+            _cleanupCompleted = true;
         }
     }
 }

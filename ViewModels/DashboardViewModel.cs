@@ -15,9 +15,18 @@ namespace PCMan.ViewModels;
 /// <summary>
 /// Live telemetry, sparklines, session stats, Global Health Score, Profiles, and Smart Optimize view model.
 /// </summary>
-public partial class DashboardViewModel : ObservableObject
+public partial class DashboardViewModel : ObservableObject, IDisposable
 {
     private const int MaxSparklineSamples = 40;
+
+    /// <summary>Temperature drop below the trigger that must be reached before the thermal guard releases.</summary>
+    private const double ThermalGuardReleaseHysteresisCelsius = 6.0;
+
+    /// <summary>Free-RAM headroom above the watchdog floor that re-arms it after a flush.</summary>
+    private const double RamWatchdogRearmHeadroomGb = 0.5;
+
+    /// <summary>Minimum gap between automatic RAM flushes so a low-RAM machine is not flushed on every poll.</summary>
+    private const int RamWatchdogCooldownMinutes = 5;
 
     private readonly IHardwareMonitorService _hardwareService;
     private readonly IOptimizationService _optimizationService;
@@ -41,7 +50,12 @@ public partial class DashboardViewModel : ObservableObject
     private DateTime _lastAutoMaintenance = DateTime.Now;
     private bool _isSampling;
     private bool _autoCoolTriggered;
+    private bool _ramWatchdogArmed = true;
+    private DateTime _lastRamWatchdogRun = DateTime.MinValue;
     private bool _preFlightRan;
+    private bool _disposed;
+
+    internal Func<DateTime> UtcNowProvider { get; set; } = static () => DateTime.UtcNow;
 
     [ObservableProperty] private string _cpuName = "Detecting CPU...";
     [ObservableProperty] private double _cpuLoadPercent;
@@ -56,6 +70,8 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _gpuVramDisplay = "-- / -- MB";
     [ObservableProperty] private string _gpuSharedDisplay = "-- / -- GB";
     [ObservableProperty] private string _gpuFanDisplay = "Auto (EC)";
+    [ObservableProperty] private string _chassisTempDisplay = "N/A";
+    [ObservableProperty] private string _coolingZoneDisplay = "GPU Core: N/A";
 
     [ObservableProperty] private double _ramLoadPercent;
     [ObservableProperty] private string _ramUsageDisplay = "-- / -- GB";
@@ -77,7 +93,8 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _thermalBadge = "COOL";
     [ObservableProperty] private string _thermalBadgeColor = "#00E5FF";
     [ObservableProperty] private double _fanSpeedRatio = 1.0;
-    [ObservableProperty] private int _globalHealthScore = 95;
+    [ObservableProperty] private int _globalHealthScore;
+    [ObservableProperty] private string _globalHealthDisplay = "HEALTH --/100";
     [ObservableProperty] private string _sessionStatsSummary = "Session Stats: Collecting samples...";
     [ObservableProperty] private bool _isRecordingTelemetry;
     [ObservableProperty] private string _telemetryRecordButtonText = "Record CSV";
@@ -133,7 +150,7 @@ public partial class DashboardViewModel : ObservableObject
         }
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Clamp(PollingIntervalMs, 1000, 10000)) };
-        _timer.Tick += async (_, _) => await RefreshAsync();
+        _timer.Tick += OnPollTimerTick;
 
         foreach (var p in _profileService.LoadProfiles())
         {
@@ -149,6 +166,43 @@ public partial class DashboardViewModel : ObservableObject
         }
 
         LogActivity("System", "PCMan Cryo Pro initialized.");
+    }
+
+    private async void OnPollTimerTick(object? sender, EventArgs e)
+    {
+        try
+        {
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            // Belt-and-suspenders: never allow an async void dispatcher tick to crash the process.
+            OptimizeStatus = DiagnosticLogHelper.SanitizeLogText($"Telemetry refresh failed: {ex.Message}");
+        }
+    }
+
+    partial void OnAutoCoolGuardEnabledChanged(bool value)
+    {
+        if (!value && _autoCoolTriggered)
+        {
+            _autoCoolTriggered = false;
+            const string msg = "Thermal Guard disabled -> previous CPU cap restored.";
+            OptimizeStatus = msg;
+            LogActivity("AutoPilot", msg);
+            _ = RestoreCapOnDisableAsync();
+        }
+    }
+
+    private async Task RestoreCapOnDisableAsync()
+    {
+        try
+        {
+            await _optimizationService.RestoreCpuCapAsync();
+        }
+        catch (Exception ex)
+        {
+            OptimizeStatus = DiagnosticLogHelper.SanitizeLogText($"Thermal Guard restore failed: {ex.Message}");
+        }
     }
 
     partial void OnPollingIntervalMsChanged(int value)
@@ -219,10 +273,34 @@ public partial class DashboardViewModel : ObservableObject
     [RelayCommand]
     private async Task ExportHtmlReportAsync()
     {
-        SystemSpecs specs = await _specsService.GetSystemSpecsAsync();
-        HardwareSnapshot snap = await Task.Run(() => _hardwareService.GetSnapshot());
-        string path = await _profileService.ExportDarkHtmlReportAsync(specs, snap, GlobalHealthScore);
-        OptimizeStatus = $"Opened Obsidian HTML Report: {path}";
+        try
+        {
+            SystemSpecs specs = await _specsService.GetSystemSpecsAsync();
+            HardwareSnapshot snap = await Task.Run(() => _hardwareService.GetSnapshot());
+            string path = await _profileService.ExportDarkHtmlReportAsync(specs, snap, GlobalHealthScore);
+            OptimizeStatus = DiagnosticLogHelper.SanitizeLogText($"Opened Obsidian HTML Report: {path}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            OptimizeStatus = DiagnosticLogHelper.SanitizeLogText($"HTML export blocked: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportJsonInventoryAsync()
+    {
+        try
+        {
+            SystemSpecs specs = await _specsService.GetSystemSpecsAsync();
+            HardwareSnapshot snap = await Task.Run(() => _hardwareService.GetSnapshot());
+            string path = await _profileService.ExportJsonInventoryAsync(specs, snap);
+            OptimizeStatus = DiagnosticLogHelper.SanitizeLogText($"Exported JSON Inventory: {path}");
+            LogActivity("Report", OptimizeStatus);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            OptimizeStatus = DiagnosticLogHelper.SanitizeLogText($"JSON export blocked: {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -325,6 +403,18 @@ public partial class DashboardViewModel : ObservableObject
 
     public void StopPolling() => _timer.Stop();
 
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _timer.Stop();
+        _timer.Tick -= OnPollTimerTick;
+    }
+
     private async Task RunPreFlightAsync()
     {
         try
@@ -346,11 +436,14 @@ public partial class DashboardViewModel : ObservableObject
         UpdateCheckResult res = await _updateService.CheckForUpdatesAsync();
         OptimizeStatus = res.Message;
         LogActivity("Updater", res.Message);
-        if (res.UpdateAvailable && !string.IsNullOrWhiteSpace(res.ReleaseUrl))
+        if (res.UpdateAvailable &&
+            Uri.TryCreate(res.ReleaseUrl, UriKind.Absolute, out Uri? releaseUri) &&
+            releaseUri.Scheme == Uri.UriSchemeHttps &&
+            releaseUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
         {
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(res.ReleaseUrl) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(releaseUri.AbsoluteUri) { UseShellExecute = true });
             }
             catch { }
         }
@@ -389,7 +482,7 @@ public partial class DashboardViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        if (_isSampling)
+        if (_isSampling || _disposed)
         {
             return;
         }
@@ -412,6 +505,10 @@ public partial class DashboardViewModel : ObservableObject
             GpuVramDisplay = SystemMetricsHelper.FormatVram(snap.GpuVramUsedMb, snap.GpuVramTotalMb);
             GpuSharedDisplay = SystemMetricsHelper.FormatSharedGpuMemory(snap.GpuSharedUsedMb, snap.GpuSharedTotalGb);
             GpuFanDisplay = SystemMetricsHelper.FormatFanRpm(snap.GpuFanRpm);
+            ChassisTempDisplay = SystemMetricsHelper.FormatTemperature(snap.ChassisTempCelsius);
+            CoolingZoneDisplay = snap.ChassisTempCelsius > 0
+                ? $"Chassis Zone: {ChassisTempDisplay}"
+                : $"GPU Core: {GpuTempDisplay}";
 
             RamLoadPercent = snap.RamLoadPercent;
             RamUsageDisplay = SystemMetricsHelper.FormatRamUsage(snap.RamUsedGb, snap.RamTotalGb);
@@ -424,11 +521,13 @@ public partial class DashboardViewModel : ObservableObject
             FanSpeedRatio = SparklineHelper.ComputeFanSpeedRatio(snap.CpuTempCelsius, snap.CpuLoadPercent);
 
             GlobalHealthScore = SystemMetricsHelper.ComputeHealthScore(snap.CpuTempCelsius, snap.RamLoadPercent);
+            GlobalHealthDisplay = $"HEALTH {GlobalHealthScore}/100";
 
-            if (_telemetryRecorder is { IsRecording: true })
+            if (_telemetryRecorder is { IsRecording: true } activeRecorder)
             {
-                _telemetryRecorder.RecordSample(snap, GlobalHealthScore);
-                TelemetryRecordStatus = $"Recording CSV ({_telemetryRecorder.RecordedSamples} rows)";
+                int scoreCopy = GlobalHealthScore;
+                await Task.Run(() => activeRecorder.RecordSample(snap, scoreCopy));
+                TelemetryRecordStatus = $"Recording CSV ({activeRecorder.RecordedSamples} rows)";
             }
 
             AppendSparklineSample(_cpuLoadHistory, snap.CpuLoadPercent);
@@ -466,21 +565,56 @@ public partial class DashboardViewModel : ObservableObject
                 safeMinTemp, avgTemp, PeakCpuTempCelsius, PeakCpuClockMhz, _peakRamUsedGb, _cpuLoadHistory.Count);
 
             string? guardNotice = null;
-            if (AutoCoolGuardEnabled &&
-                !_autoCoolTriggered &&
-                (snap.CpuTempCelsius >= AutoCoolThresholdCelsiusSetting || snap.GpuTempCelsius >= AutoCoolThresholdCelsiusSetting))
+            double hottestCelsius = Math.Max(snap.CpuTempCelsius, snap.GpuTempCelsius);
+
+            if (AutoCoolGuardEnabled)
             {
-                _autoCoolTriggered = true;
-                await _optimizationService.SetMaxCpuStateAsync(80);
-                guardNotice = $"Thermal Guard triggered ({Math.Max(snap.CpuTempCelsius, snap.GpuTempCelsius):0.0}°C) -> CPU capped at 80%.";
+                if (!_autoCoolTriggered && hottestCelsius >= AutoCoolThresholdCelsiusSetting)
+                {
+                    _autoCoolTriggered = true;
+                    await _optimizationService.SetMaxCpuStateAsync(80);
+                    guardNotice = $"Thermal Guard triggered ({hottestCelsius:0.0}°C) -> CPU capped at 80%.";
+                    LogActivity("AutoPilot", guardNotice);
+                }
+                else if (_autoCoolTriggered &&
+                         hottestCelsius > 0 &&
+                         hottestCelsius <= AutoCoolThresholdCelsiusSetting - ThermalGuardReleaseHysteresisCelsius)
+                {
+                    // Hysteresis: release only after a real cooldown, and give the CPU its previous cap back.
+                    _autoCoolTriggered = false;
+                    await _optimizationService.RestoreCpuCapAsync();
+                    guardNotice = $"Thermal Guard released ({hottestCelsius:0.0}°C) -> previous CPU cap restored.";
+                    LogActivity("AutoPilot", guardNotice);
+                }
+            }
+            else if (_autoCoolTriggered)
+            {
+                _autoCoolTriggered = false;
+                await _optimizationService.RestoreCpuCapAsync();
+                guardNotice = "Thermal Guard disabled -> previous CPU cap restored.";
+                LogActivity("AutoPilot", guardNotice);
             }
 
-            if (AutoRamWatchdogEnabled && snap.RamTotalGb > 0 && (snap.RamTotalGb - snap.RamUsedGb) < RamWatchdogMinFreeGb)
+            if (AutoRamWatchdogEnabled && snap.RamTotalGb > 0)
             {
-                double freed = await _optimizationService.FlushRamAsync();
-                string ramNotice = $"Auto-RAM Watchdog freed {freed:0.0} MB (Low free RAM detected).";
-                guardNotice = guardNotice is null ? ramNotice : $"{guardNotice} | {ramNotice}";
-                LogActivity("AutoPilot", ramNotice);
+                double freeGb = snap.RamTotalGb - snap.RamUsedGb;
+                if (freeGb >= RamWatchdogMinFreeGb + RamWatchdogRearmHeadroomGb)
+                {
+                    _ramWatchdogArmed = true;
+                }
+
+                DateTime nowUtc = UtcNowProvider();
+                bool cooldownElapsed =
+                    (nowUtc - _lastRamWatchdogRun).TotalMinutes >= RamWatchdogCooldownMinutes;
+                if (_ramWatchdogArmed && freeGb < RamWatchdogMinFreeGb && cooldownElapsed)
+                {
+                    _ramWatchdogArmed = false;
+                    _lastRamWatchdogRun = nowUtc;
+                    double freed = await _optimizationService.FlushRamAsync();
+                    string ramNotice = $"Auto-RAM Watchdog freed {freed:0.0} MB (Low free RAM detected).";
+                    guardNotice = guardNotice is null ? ramNotice : $"{guardNotice} | {ramNotice}";
+                    LogActivity("AutoPilot", ramNotice);
+                }
             }
 
             if (AutoGameBoostEnabled && _gameDetectorService is not null)
@@ -517,6 +651,10 @@ public partial class DashboardViewModel : ObservableObject
             {
                 OptimizeStatus = guardNotice;
             }
+        }
+        catch (Exception ex)
+        {
+            OptimizeStatus = DiagnosticLogHelper.SanitizeLogText($"Telemetry refresh failed: {ex.Message}");
         }
         finally
         {

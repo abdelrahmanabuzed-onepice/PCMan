@@ -41,25 +41,30 @@ public partial class PerformanceViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var plansTask = _performanceService.GetPowerPlansAsync();
-            var procsTask = _performanceService.GetTopMemoryProcessesAsync(20);
-            await Task.WhenAll(plansTask, procsTask);
-
-            PowerPlans.Clear();
-            foreach (var plan in plansTask.Result)
-            {
-                PowerPlans.Add(plan);
-            }
-
-            _allProcesses = procsTask.Result.ToList();
-            ApplyProcessFilter();
-
-            StatusMessage = $"Loaded {PowerPlans.Count} power plan(s) and top {TopProcesses.Count} processes.";
+            await RefreshAllCoreAsync();
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    private async Task RefreshAllCoreAsync()
+    {
+        var plansTask = _performanceService.GetPowerPlansAsync();
+        var procsTask = _performanceService.GetTopMemoryProcessesAsync(20);
+        await Task.WhenAll(plansTask, procsTask);
+
+        PowerPlans.Clear();
+        foreach (var plan in plansTask.Result)
+        {
+            PowerPlans.Add(plan);
+        }
+
+        _allProcesses = procsTask.Result.ToList();
+        ApplyProcessFilter();
+
+        StatusMessage = $"Loaded {PowerPlans.Count} power plan(s) and top {TopProcesses.Count} processes.";
     }
 
     partial void OnProcessSearchQueryChanged(string value) => ApplyProcessFilter();
@@ -109,16 +114,27 @@ public partial class PerformanceViewModel : ObservableObject
     [RelayCommand]
     private async Task EnableSilentCoolAsync()
     {
-        bool ok = await _optimizationService.SetSilentCoolModeAsync();
-        double freedMb = await _optimizationService.FlushRamAsync();
-        if (ok)
+        if (IsBusy) return;
+        IsBusy = true;
+        try
         {
-            CpuMaxCapPercent = 85;
+            bool ok = await _optimizationService.SetSilentCoolModeAsync();
+            if (ok)
+            {
+                CpuMaxCapPercent = 85;
+                double freedMb = await _optimizationService.FlushRamAsync();
+                await RefreshAllCoreAsync();
+                StatusMessage = $"Silent Cool AI Mode ON (Max 85%, Passive Cooling) + Freed {freedMb:0.0} MB RAM.";
+            }
+            else
+            {
+                StatusMessage = "Failed to enable Silent Cool Mode.";
+            }
         }
-        StatusMessage = ok
-            ? $"Silent Cool AI Mode ON (Max 85%, Passive Cooling) + Freed {freedMb:0.0} MB RAM."
-            : $"Failed to enable Silent Cool Mode (Freed {freedMb:0.0} MB RAM).";
-        await RefreshAllAsync();
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -144,24 +160,51 @@ public partial class PerformanceViewModel : ObservableObject
     [RelayCommand]
     private async Task FlushRamAsync()
     {
-        double freedMb = await _optimizationService.FlushRamAsync();
-        StatusMessage = $"Flushed working sets — freed {freedMb:0.0} MB RAM.";
-        await RefreshAllAsync();
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            double freedMb = await _optimizationService.FlushRamAsync();
+            await RefreshAllCoreAsync();
+            StatusMessage = $"Flushed working sets — freed {freedMb:0.0} MB RAM.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
     private async Task CleanTempCacheAsync()
     {
-        var (freedMb, count) = await _optimizationService.ClearTempCachesAsync();
-        StatusMessage = $"Cleared {count} temp/cache files ({freedMb:0.0} MB freed).";
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            var (freedMb, count) = await _optimizationService.ClearTempCachesAsync();
+            StatusMessage = $"Cleared {count} temp/cache files ({freedMb:0.0} MB freed).";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
     private async Task KillNonWindowsBloatAsync()
     {
-        int killed = await _optimizationService.KillNonWindowsBloatAsync(IncludeAiAndHeavyApps);
-        StatusMessage = $"Closed {killed} non-Windows background app(s).";
-        await RefreshAllAsync();
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            int killed = await _optimizationService.KillNonWindowsBloatAsync(IncludeAiAndHeavyApps);
+            await RefreshAllCoreAsync();
+            StatusMessage = $"Closed {killed} non-Windows background app(s).";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]

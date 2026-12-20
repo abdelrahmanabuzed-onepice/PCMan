@@ -1,6 +1,6 @@
-# PCMan Cryo Pro — Release History (v1.2.0 → v2.30.0)
+# PCMan Cryo Pro — Release History (v1.2.0 → v2.31.0)
 
-## v2.x Progressive Feature Evolution — 31 Releases (`v2.0.0` → `v2.30.0`)
+## v2.x Progressive Feature Evolution — 32 Releases (`v2.0.0` → `v2.31.0`)
 
 ### Wave 1 — Live Visuals, Mini HUD & Controls (`v2.0.0` – `v2.4.0`)
 | Version | Highlight Feature | Key Additions |
@@ -47,7 +47,7 @@
 | **v2.23.0** | **Quick Command Palette (`Ctrl+K`)** | Keyboard-driven instant search overlay to jump to any page or run any cooling/network/theme action |
 | **v2.24.0** | **Quick Admin Tools & Reboot-to-BIOS** | 1-click Task Manager, Resource Monitor, Device Manager, Event Viewer, and confirmed Reboot to UEFI/BIOS |
 
-### Wave 6 — Auto-Updater, Diff, Audit & Flagship (`v2.25.0` – `v2.29.0`)
+### Wave 6 — Auto-Updater, Diff, Audit & Flagship (`v2.25.0` – `v2.31.0`)
 | Version | Highlight Feature | Key Additions |
 | :--- | :--- | :--- |
 | **v2.25.0** | **GitHub Auto-Update Checker** | Checks GitHub Releases API with semantic version comparison and direct release link opener |
@@ -56,6 +56,7 @@
 | **v2.28.0** | **Expanded Automated xUnit Test Suite** | 100+ unit tests covering Sparklines, Settings clamping, Activity Log, Themes, SemVer, and Snapshot Diff |
 | **v2.29.0** | **PCMan Cryo Pro v2 Flagship** | Clean 0-warning Release build, 100% test pass, DualRelease (`Lite` + `Standalone`) ready for GitHub |
 | **v2.30.0** | **Live CSV Telemetry Recorder** | Thread-safe, culture-invariant live CSV session recorder (`%LocalAppData%\PCMan\Logs\telemetry_*.csv`) with 1-click Start/Stop & Logs Folder opener |
+| **v2.31.0** | **Security, Power-Baseline & Sensor Close-Out** | Non-reparse cache/temp/Downloads guards (OneDrive cloud tag safe), automatic AC/DC processor power baseline capture & restore (Thermal Guard hysteresis, Game exit, `OnExit`), honest SecurityCenter2 `productState` AV check, `powercfg /import + /setactive`, `netsh`/`sc.exe` exit verification, exact `Turbo Max` `100–100%` profile execution, non-guessed sensor attribution (`N/A`), wired JSON Export / Auto Maintenance / Startup Risk & Aged Driver UI badges, and 167 xUnit tests |
 
 ---
 

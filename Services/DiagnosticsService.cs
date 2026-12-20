@@ -44,6 +44,8 @@ public sealed class DiagnosticsService : IDiagnosticsService
         }
     }
 
+    private const int MaxEventLogBackwardScanEntries = 2500;
+
     public Task<IReadOnlyList<SystemEventItem>> GetRecentSystemErrorsAsync(int maxCount = 10, CancellationToken cancellationToken = default)
     {
         int safeMax = Math.Clamp(maxCount, 1, 500);
@@ -53,7 +55,9 @@ public sealed class DiagnosticsService : IDiagnosticsService
             try
             {
                 using var log = new EventLog("System");
-                for (int i = log.Entries.Count - 1; i >= 0 && list.Count < safeMax; i--)
+                int totalEntries = log.Entries.Count;
+                int floor = Math.Max(0, totalEntries - MaxEventLogBackwardScanEntries);
+                for (int i = totalEntries - 1; i >= floor && list.Count < safeMax; i--)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     try
@@ -97,7 +101,7 @@ public sealed class DiagnosticsService : IDiagnosticsService
     {
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
         string path = Path.Combine(desktop, $"PCMan_HealthReport_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
-        await File.WriteAllTextAsync(path, BuildSanitizedHealthReportText(specs, snap), Encoding.UTF8, cancellationToken);
-        return path;
+        string content = BuildSanitizedHealthReportText(specs, snap);
+        return await Task.Run(() => DiagnosticLogHelper.WriteAtomicUtf8Text(path, content, Encoding.UTF8), cancellationToken);
     }
 }

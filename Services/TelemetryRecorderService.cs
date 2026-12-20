@@ -10,13 +10,15 @@ namespace PCMan.Services;
 /// <summary>
 /// Thread-safe, culture-invariant CSV telemetry recorder storing logs under %LocalAppData%\PCMan\Logs.
 /// </summary>
-public sealed class TelemetryRecorderService : ITelemetryRecorderService
+public sealed class TelemetryRecorderService : ITelemetryRecorderService, IDisposable
 {
     private const string CsvHeader =
         "Timestamp,CpuLoadPercent,CpuTempC,CpuClockMhz,CpuPowerW,CpuFanRpm,GpuLoadPercent,GpuTempC,GpuVramUsedMb,RamUsedGb,RamTotalGb,RamLoadPercent,HealthScore";
 
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private readonly object _sync = new();
     private readonly string _logsDirectory;
+    private StreamWriter? _activeWriter;
 
     public bool IsRecording { get; private set; }
     public string? CurrentFilePath { get; private set; }
@@ -58,7 +60,11 @@ public sealed class TelemetryRecorderService : ITelemetryRecorderService
             string fullPath = DiagnosticLogHelper.WriteAtomicUtf8Text(
                 Path.Combine(_logsDirectory, fileName),
                 CsvHeader + Environment.NewLine,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                Utf8NoBom);
+
+            CloseActiveWriterNoLock();
+            var stream = new FileStream(fullPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+            _activeWriter = new StreamWriter(stream, Utf8NoBom) { AutoFlush = true };
 
             CurrentFilePath = fullPath;
             RecordedSamples = 0;
@@ -79,18 +85,27 @@ public sealed class TelemetryRecorderService : ITelemetryRecorderService
 
             try
             {
-                if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(CurrentFilePath))
+                var fi = new FileInfo(CurrentFilePath);
+                if (!fi.Exists || (fi.Attributes & FileAttributes.ReparsePoint) != 0 || fi.LinkTarget is not null)
                 {
                     LastError = DiagnosticLogHelper.SanitizeLogText(
-                        $"Refused append to symlink/junction CSV path: '{CurrentFilePath}'");
+                        $"Refused append to missing or symlink/junction CSV path: '{CurrentFilePath}'");
                     return;
                 }
+
                 string row = FormatCsvRow(DateTime.Now, snapshot, healthScore);
-                File.AppendAllText(CurrentFilePath, row + Environment.NewLine, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                if (_activeWriter is not null)
+                {
+                    _activeWriter.WriteLine(row);
+                }
+                else
+                {
+                    File.AppendAllText(CurrentFilePath, row + Environment.NewLine, Utf8NoBom);
+                }
                 RecordedSamples++;
                 LastError = null;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
             {
                 LastError = DiagnosticLogHelper.SanitizeLogText(ex.Message);
             }
@@ -107,9 +122,35 @@ public sealed class TelemetryRecorderService : ITelemetryRecorderService
             }
 
             IsRecording = false;
+            CloseActiveWriterNoLock();
             string safePath = DiagnosticLogHelper.SanitizeLogText(CurrentFilePath);
             string summary = $"Saved {RecordedSamples} telemetry samples -> {safePath}";
             return summary;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            IsRecording = false;
+            CloseActiveWriterNoLock();
+        }
+    }
+
+    private void CloseActiveWriterNoLock()
+    {
+        try
+        {
+            _activeWriter?.Dispose();
+        }
+        catch
+        {
+            // Ignore writer close failure.
+        }
+        finally
+        {
+            _activeWriter = null;
         }
     }
 

@@ -17,11 +17,12 @@ public sealed class SecurityAuditService : ISecurityAuditService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            bool uacEnabled = ReadDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "EnableLUA", 1) == 1;
+            // Fail closed when protected registry keys cannot be read rather than fabricating passing posture.
+            bool uacEnabled = ReadDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "EnableLUA", 0) == 1;
 
-            bool fwDomain = ReadDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\DomainProfile", "EnableFirewall", 1) == 1;
-            bool fwPrivate = ReadDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\StandardProfile", "EnableFirewall", 1) == 1;
-            bool fwPublic = ReadDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\PublicProfile", "EnableFirewall", 1) == 1;
+            bool fwDomain = ReadDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\DomainProfile", "EnableFirewall", 0) == 1;
+            bool fwPrivate = ReadDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\StandardProfile", "EnableFirewall", 0) == 1;
+            bool fwPublic = ReadDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\PublicProfile", "EnableFirewall", 0) == 1;
             bool fwAll = fwDomain && fwPrivate && fwPublic;
 
             string avName = DetectRegisteredAntivirus();
@@ -123,26 +124,40 @@ public sealed class SecurityAuditService : ISecurityAuditService
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher(@"root\SecurityCenter2", "SELECT displayName FROM AntiVirusProduct");
-            var names = new List<string>();
+            using var searcher = new ManagementObjectSearcher(@"root\SecurityCenter2", "SELECT displayName, productState FROM AntiVirusProduct");
+            var entries = new List<(string? DisplayName, uint ProductState)>();
             foreach (ManagementBaseObject obj in searcher.Get())
             {
                 using (obj)
                 {
                     string? name = obj["displayName"]?.ToString()?.Trim();
-                    if (!string.IsNullOrWhiteSpace(name))
-                    {
-                        names.Add(name);
-                    }
+                    uint state = Convert.ToUInt32(obj["productState"] ?? 0);
+                    entries.Add((name, state));
                 }
             }
 
-            return string.Join(", ", names.Distinct());
+            return ParseEnabledAntivirusNames(entries);
         }
         catch
         {
-            return "Windows Security";
+            // Never fabricate a passing antivirus product when SecurityCenter2 is unreadable.
+            return string.Empty;
         }
+    }
+
+    internal static string ParseEnabledAntivirusNames(IEnumerable<(string? DisplayName, uint ProductState)> entries)
+    {
+        var names = new List<string>();
+        foreach (var (displayName, productState) in entries)
+        {
+            bool isEnabled = (productState & 0x1000u) != 0;
+            if (isEnabled && !string.IsNullOrWhiteSpace(displayName))
+            {
+                names.Add(displayName.Trim());
+            }
+        }
+
+        return string.Join(", ", names.Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
     private static bool CheckPendingReboot()

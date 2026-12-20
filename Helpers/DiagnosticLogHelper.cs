@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -17,7 +18,11 @@ public static partial class DiagnosticLogHelper
     public static readonly IReadOnlySet<string> ProtectedProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "System", "Idle", "Registry", "smss", "csrss", "wininit", "services",
-        "lsass", "svchost", "dwm", "explorer", "fontdrvhost", "sihost", "PCMan"
+        "lsass", "lsaiso", "svchost", "dwm", "explorer", "fontdrvhost", "sihost",
+        "winlogon", "LogonUI", "taskhostw", "RuntimeBroker", "SearchHost",
+        "StartMenuExperienceHost", "ShellExperienceHost", "MsMpEng", "NisSrv",
+        "SecurityHealthService", "SecurityHealthSystray", "spoolsv", "WmiPrvSE",
+        "audiodg", "conhost", "dllhost", "ctfmon", "PCMan"
     };
 
     public static readonly IReadOnlySet<string> NonWindowsBloatTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -36,6 +41,9 @@ public static partial class DiagnosticLogHelper
 
     [GeneratedRegex(@"GUID:\s*([0-9a-fA-F-]{36})\s*\(([^)]+)\)(\s*\*)?")]
     private static partial Regex PowerPlanRegex();
+
+    [GeneratedRegex(@"\b([0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})\b")]
+    private static partial Regex AnyGuidRegex();
 
     [GeneratedRegex(@"--port\s+(\d+)")]
     private static partial Regex PortRegex();
@@ -298,6 +306,33 @@ public static partial class DiagnosticLogHelper
         return plans;
     }
 
+    public static string? ParseImportedPowerSchemeGuid(string? powerCfgOutput)
+    {
+        if (string.IsNullOrWhiteSpace(powerCfgOutput))
+        {
+            return null;
+        }
+
+        string? fromList = ParsePowerPlans(powerCfgOutput)
+            .Select(p => p.Guid)
+            .FirstOrDefault(g => Guid.TryParse(g, out _));
+        if (fromList is not null)
+        {
+            return fromList;
+        }
+
+        foreach (Match match in AnyGuidRegex().Matches(powerCfgOutput))
+        {
+            string candidate = match.Groups[1].Value;
+            if (Guid.TryParse(candidate, out _))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
     public static LocalLlmProcessInfo ParseLlmCommandLine(int pid, string name, string? commandLine, double memMb)
     {
         string cmd = commandLine ?? string.Empty;
@@ -393,9 +428,26 @@ public static partial class DiagnosticLogHelper
                 return null;
             }
 
-            string target = !string.IsNullOrWhiteSpace(launchExe)
-                ? Path.Combine(installLoc, launchExe)
-                : installLoc;
+            string normalizedInstall = Path.GetFullPath(installLoc)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string target = installLoc;
+            if (!string.IsNullOrWhiteSpace(launchExe))
+            {
+                string trimmedExe = launchExe.Trim();
+                if (trimmedExe.IndexOfAny(['\r', '\n', '\0']) >= 0 ||
+                    !trimmedExe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                string candidate = Path.GetFullPath(Path.Combine(installLoc, trimmedExe));
+                if (!candidate.StartsWith(normalizedInstall, StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                target = candidate;
+            }
 
             return new GameEntry(displayName, "Epic Games", installLoc, target);
         }
@@ -426,12 +478,92 @@ public static partial class DiagnosticLogHelper
         return null;
     }
 
-    /// <summary>
-    /// Enumerates regular files beneath <paramref name="rootDir"/> without descending into
-    /// NTFS junctions, directory symlinks, or file symlinks so cleanup never modifies external targets.
-    /// </summary>
+    private const uint IoReparseTagCloudMask = 0xFFFF0FFFu;
+    private const uint IoReparseTagCloudBase = 0x9000001Au;
+    private const uint IoReparseTagOneDrive = 0x80000021u;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct Win32FindDataW
+    {
+        public uint dwFileAttributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ftCreationTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ftLastAccessTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ftLastWriteTime;
+        public uint nFileSizeHigh;
+        public uint nFileSizeLow;
+        public uint dwReserved0;
+        public uint dwReserved1;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string cFileName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)]
+        public string cAlternateFileName;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint FindFirstFileW(string lpFileName, out Win32FindDataW lpFindFileData);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FindClose(nint hFindFile);
+
+    internal static bool IsSafeCloudReparseTag(uint reparseTag)
+        => (reparseTag & IoReparseTagCloudMask) == IoReparseTagCloudBase ||
+           reparseTag == IoReparseTagOneDrive;
+
+    private static bool IsBlockedReparseEntry(FileSystemInfo fsi)
+    {
+        if (fsi.LinkTarget is not null)
+        {
+            return true;
+        }
+
+        if ((int)fsi.Attributes == -1 || (fsi.Attributes & FileAttributes.ReparsePoint) == 0)
+        {
+            return false;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return true;
+        }
+
+        return !TryGetWindowsReparseTag(fsi.FullName, out uint tag) || !IsSafeCloudReparseTag(tag);
+    }
+
+    private static bool TryGetWindowsReparseTag(string fullPath, out uint reparseTag)
+    {
+        reparseTag = 0;
+        string trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return false;
+        }
+
+        nint handle = FindFirstFileW(trimmed, out Win32FindDataW data);
+        if (handle == new nint(-1))
+        {
+            return false;
+        }
+
+        try
+        {
+            if ((data.dwFileAttributes & (uint)FileAttributes.ReparsePoint) == 0)
+            {
+                return false;
+            }
+
+            reparseTag = data.dwReserved0;
+            return reparseTag != 0;
+        }
+        finally
+        {
+            FindClose(handle);
+        }
+    }
+
     /// <summary>
     /// Returns true if the target file or any existing ancestor directory is a symbolic link or NTFS junction.
+    /// Allows Windows OneDrive cloud-placeholder directories while failing closed on links, junctions, or errors.
     /// </summary>
     public static bool HasSymlinkOrJunctionInPath(string? fullPath)
     {
@@ -442,8 +574,7 @@ public static partial class DiagnosticLogHelper
         {
             string normalized = Path.GetFullPath(fullPath);
             var leafFileInfo = new FileInfo(normalized);
-            if (leafFileInfo.LinkTarget is not null ||
-                ((int)leafFileInfo.Attributes != -1 && (leafFileInfo.Attributes & FileAttributes.ReparsePoint) != 0))
+            if (IsBlockedReparseEntry(leafFileInfo))
             {
                 return true;
             }
@@ -454,7 +585,7 @@ public static partial class DiagnosticLogHelper
 
             while (dir is not null && dir.Parent is not null)
             {
-                if (dir.Exists && (dir.LinkTarget is not null || (dir.Attributes & FileAttributes.ReparsePoint) != 0))
+                if (dir.Exists && IsBlockedReparseEntry(dir))
                     return true;
                 dir = dir.Parent;
             }

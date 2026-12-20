@@ -29,7 +29,24 @@ public sealed class GameLibraryService : IGameLibraryService
 
     public bool LaunchGame(GameEntry game)
     {
-        if (string.IsNullOrWhiteSpace(game.LaunchTarget))
+        if (string.IsNullOrWhiteSpace(game.LaunchTarget) || game.LaunchTarget.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        string target = game.LaunchTarget.Trim();
+        if (Uri.TryCreate(target, UriKind.Absolute, out Uri? uri) &&
+            uri.Scheme.Equals("steam", StringComparison.OrdinalIgnoreCase))
+        {
+            target = uri.AbsoluteUri;
+        }
+        else if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                 File.Exists(target) &&
+                 !DiagnosticLogHelper.HasSymlinkOrJunctionInPath(target))
+        {
+            target = Path.GetFullPath(target);
+        }
+        else
         {
             return false;
         }
@@ -38,7 +55,7 @@ public sealed class GameLibraryService : IGameLibraryService
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = game.LaunchTarget,
+                FileName = target,
                 UseShellExecute = true
             });
             return true;

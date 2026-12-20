@@ -15,14 +15,17 @@ namespace PCMan.Services;
 public sealed class ProfileAndReportService : IProfileAndReportService
 {
     private readonly IOptimizationService _optimization;
-    private static readonly string AppDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCMan");
+    private readonly string _appDataDir;
 
-    public ProfileAndReportService(IOptimizationService optimization)
+    public ProfileAndReportService(IOptimizationService optimization, string? customAppDataDir = null)
     {
         _optimization = optimization;
-        if (!DiagnosticLogHelper.HasSymlinkOrJunctionInPath(AppDataDir))
+        _appDataDir = string.IsNullOrWhiteSpace(customAppDataDir)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCMan")
+            : customAppDataDir;
+        if (!DiagnosticLogHelper.HasSymlinkOrJunctionInPath(_appDataDir))
         {
-            Directory.CreateDirectory(AppDataDir);
+            Directory.CreateDirectory(_appDataDir);
         }
     }
 
@@ -31,7 +34,7 @@ public sealed class ProfileAndReportService : IProfileAndReportService
 
     public IReadOnlyList<ProfilePreset> LoadProfiles()
     {
-        string path = Path.Combine(AppDataDir, "profiles.json");
+        string path = Path.Combine(_appDataDir, "profiles.json");
         if (File.Exists(path) && !DiagnosticLogHelper.HasSymlinkOrJunctionInPath(path))
         {
             try
@@ -72,45 +75,86 @@ public sealed class ProfileAndReportService : IProfileAndReportService
     {
         if (profile.PassiveCooling)
         {
-            await _optimization.SetSilentCoolModeAsync(cancellationToken);
+            bool coolOk = await _optimization.SetSilentCoolModeAsync(cancellationToken);
+            if (!coolOk)
+            {
+                return false;
+            }
+
             return await _optimization.SetMaxCpuStateAsync(profile.MaxCpuPercent, cancellationToken);
         }
 
-        return await _optimization.SetGamingStabilityModeAsync(profile.MinCpuPercent >= 80, cancellationToken);
+        return await _optimization.SetProcessorStateRangeAsync(
+            profile.MinCpuPercent,
+            profile.MaxCpuPercent,
+            activeCooling: true,
+            cancellationToken);
     }
 
     public async Task<string> BackupPowerPlanAsync(CancellationToken cancellationToken = default)
     {
-        string backupPath = Path.Combine(AppDataDir, "backup.pow");
+        string backupPath = Path.Combine(_appDataDir, "backup.pow");
         if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(backupPath))
         {
             return "Backup aborted: unsafe symlink/junction path.";
         }
-        using var p = Process.Start(new ProcessStartInfo
+
+        (int exitCode, string exportStdOut, string stdErr) = await OptimizationService.RunPowerCfgCommandAsync(["/export", backupPath, "SCHEME_CURRENT"], cancellationToken);
+        _ = exportStdOut;
+        bool written = File.Exists(backupPath) && new FileInfo(backupPath).Length > 0;
+        if (exitCode != 0 || !written)
         {
-            FileName = "powercfg.exe",
-            Arguments = $"/export \"{backupPath}\" SCHEME_CURRENT",
-            UseShellExecute = false,
-            CreateNoWindow = true
-        });
-        if (p is not null) await p.WaitForExitAsync(cancellationToken);
-        return File.Exists(backupPath) ? DiagnosticLogHelper.SanitizeLogText($"Backed up power plan to {backupPath}") : "Backup failed.";
+            // Clean up any 0-byte file powercfg /export creates before failing on insufficient privileges.
+            try
+            {
+                if (File.Exists(backupPath) && new FileInfo(backupPath).Length == 0)
+                {
+                    File.Delete(backupPath);
+                }
+            }
+            catch
+            {
+                // Best-effort cleanup.
+            }
+
+            string detail = string.IsNullOrWhiteSpace(stdErr) ? $"exit code {exitCode}" : stdErr.Trim();
+            return DiagnosticLogHelper.SanitizeLogText($"Backup failed ({detail}).");
+        }
+
+        return DiagnosticLogHelper.SanitizeLogText($"Backed up power plan to {backupPath}");
     }
 
     public async Task<string> RestorePowerPlanAsync(CancellationToken cancellationToken = default)
     {
-        string backupPath = Path.Combine(AppDataDir, "backup.pow");
+        string backupPath = Path.Combine(_appDataDir, "backup.pow");
         if (DiagnosticLogHelper.HasSymlinkOrJunctionInPath(backupPath)) return "Restore aborted: unsafe symlink/junction path.";
         if (!File.Exists(backupPath)) return "No backup.pow found. Run Backup first.";
-        using var p = Process.Start(new ProcessStartInfo
+        if (new FileInfo(backupPath).Length == 0) return "Restore failed: backup.pow is empty (run Backup as Administrator first).";
+
+        (int importExit, string importOut, string importErr) = await OptimizationService.RunPowerCfgCommandAsync(["/import", backupPath], cancellationToken);
+        if (importExit != 0)
         {
-            FileName = "powercfg.exe",
-            Arguments = $"/import \"{backupPath}\"",
-            UseShellExecute = false,
-            CreateNoWindow = true
-        });
-        if (p is not null) await p.WaitForExitAsync(cancellationToken);
-        return "Power plan backup imported.";
+            string detail = string.IsNullOrWhiteSpace(importErr) ? $"exit code {importExit}" : importErr.Trim();
+            return DiagnosticLogHelper.SanitizeLogText($"Restore failed ({detail}).");
+        }
+
+        // /import only registers the scheme from the file and prints "Imported Power Scheme Successfully. GUID: <guid>"
+        // without parenthesized plan names; activate it explicitly with /setactive.
+        string? importedGuid = DiagnosticLogHelper.ParseImportedPowerSchemeGuid(importOut);
+        if (importedGuid is null)
+        {
+            return "Backup imported, but its scheme GUID could not be read. Run 'powercfg /list' and activate it manually.";
+        }
+
+        (int activateExit, string activateStdOut, string activateErr) = await OptimizationService.RunPowerCfgCommandAsync(["/setactive", importedGuid], cancellationToken);
+        _ = activateStdOut;
+        if (activateExit != 0)
+        {
+            string detail = string.IsNullOrWhiteSpace(activateErr) ? $"exit code {activateExit}" : activateErr.Trim();
+            return DiagnosticLogHelper.SanitizeLogText($"Backup imported as {importedGuid} but activation failed ({detail}).");
+        }
+
+        return DiagnosticLogHelper.SanitizeLogText($"Power plan backup imported and activated ({importedGuid}).");
     }
 
     public static string BuildDarkHtmlReport(SystemSpecs specs, HardwareSnapshot snap, int healthScore)

@@ -4,6 +4,9 @@
 [![WPF-UI 4](https://img.shields.io/badge/UI-WPF--UI_4.0.3-0ea5e9)](https://github.com/lepoco/wpfui)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Portfolio Hub](https://img.shields.io/badge/Portfolio-PCMan-0ea5e9)](https://abdelrahmanabuzed-onepice.github.io/#pcman)
+[![Commercial Kit](https://img.shields.io/badge/Gumroad-Dual_OS_Commercial_Kit_%2439-ff90e8?logo=gumroad&logoColor=black)](https://abuzed17.gumroad.com/l/pcman-dotnet8-crossplatform-diagnostics-kit)
+
+> **Commercial Windows + Linux Bundle:** Grab the packaged dual-OS (`WPF-UI` + `Avalonia UI 11`) source kit with commercial/agency license on **[Gumroad](https://abuzed17.gumroad.com/l/pcman-dotnet8-crossplatform-diagnostics-kit)**.
 
 **PCMan Cryo Pro** (`v2.31.0`) is a dark-themed **Windows PC/Laptop Thermal, Memory, Gaming, and Diagnostics Command Center** built with **.NET 8 and WPF-UI**.
 
